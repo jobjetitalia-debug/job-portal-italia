@@ -1,0 +1,16 @@
+id_azienda,azienda,industry,stato_sede,url_careers,ats_tipo,attiva
+AZ-001,Enel,Energia & Utilities,Italia,https://jobs.enel.com/,custom,SI
+AZ-002,Eni,Energia & Utilities,Italia,https://www.eni.com/it-IT/carriere.html,custom,SI
+AZ-003,Intesa Sanpaolo,Finance & Banking,Italia,https://www.intesasanpaolo.com/it/lavora-con-noi.html,custom,SI
+AZ-004,UniCredit,Finance & Banking,Italia,https://careers.unicredit.eu/,custom,SI
+AZ-005,Generali,Finance & Banking,Italia,https://www.generali.com/careers,custom,SI
+AZ-006,Leonardo,Aerospazio & Difesa,Italia,https://www.leonardo.com/it/careers,custom,SI
+AZ-007,Stellantis,Automotive,Italia,https://www.stellantis.com/en/careers,workday,SI
+AZ-008,Ferrari,Automotive,Italia,https://www.ferrari.com/en-EN/corporate/careers,custom,SI
+AZ-009,EssilorLuxottica,Moda & Luxury,Italia,https://www.essilorluxottica.com/en/careers,workday,SI
+AZ-010,Prada Group,Moda & Luxury,Italia,https://www.pradagroup.com/it/careers.html,custom,SI
+AZ-011,Chiesi Farmaceutici,Farmaceutico & Healthcare,Italia,https://www.chiesi.com/en/careers,successfactors,SI
+AZ-012,Menarini,Farmaceutico & Healthcare,Italia,https://www.menarini.com/en-us/careers,custom,SI
+AZ-013,Ferrero,Food & Beverage,Italia,https://www.ferrerocareers.com/,successfactors,SI
+AZ-014,Barilla,Food & Beverage,Italia,https://www.barillagroup.com/it/carriere/,custom,SI
+AZ-015,Bending Spoons,Tech & Software,Italia,https://bendingspoons.com/careers,lever_or_custom,SI
