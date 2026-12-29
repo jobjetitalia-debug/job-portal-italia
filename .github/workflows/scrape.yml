@@ -35,4 +35,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/
           git diff --cached --quiet || git commit -m "Aggiornamento giornaliero offerte"
+          git pull --rebase --autostash origin main
           git push
