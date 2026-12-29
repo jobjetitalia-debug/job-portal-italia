@@ -10,6 +10,9 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 import requests
+import urllib3
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 ModalitaLavoro = Literal["Remoto", "Ibrido", "In sede", "Non specificata"]
 
@@ -151,17 +154,19 @@ def _estratto_testo_utile(testo: str, max_chars: int = 16000) -> str:
 
 
 def scarica_testo_pagina(url: str, timeout: int = 15) -> str:
-  resp = requests.get(
-      url,
-      timeout=timeout,
-      headers={
-          "User-Agent": (
-              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-              " (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-          )
-      },
-  )
-  resp.raise_for_status()
+  headers = {
+      "User-Agent": (
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+          " (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      )
+  }
+  try:
+    resp = requests.get(url, timeout=timeout, headers=headers)
+    resp.raise_for_status()
+  except requests.exceptions.SSLError:
+    resp = requests.get(url, timeout=timeout, headers=headers, verify=False)
+    resp.raise_for_status()
+
   soup = BeautifulSoup(resp.text, "html.parser")
   for tag in soup(["script", "style", "noscript"]):
     tag.decompose()
@@ -176,7 +181,7 @@ def classifica_offerta_con_ai(
     paese_default: str,
     url_annuncio: str,
     testo_annuncio: str,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.5-flash-lite",
 ) -> dict:
   testo_ridotto = _estratto_testo_utile(testo_annuncio, 16000)
   prompt = f"""
