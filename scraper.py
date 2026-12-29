@@ -2,6 +2,7 @@ import csv
 import json
 import os
 from pathlib import Path
+import re
 from typing import Literal
 from bs4 import BeautifulSoup
 from google import genai
@@ -66,12 +67,55 @@ class OffertaClassificata(BaseModel):
   )
   ral_min_eur: int | None = Field(
       default=None,
-      description="RAL minima annua lorda stimata o indicata in euro (es. 42000). Converti 'k', mensilità o range se presenti nel testo.",
+      description=(
+          "RAL minima annua lorda in euro come intero (es. per 'EUR 56.000'"
+          " scrivi 56000). Converti 'k', mensilità o importi minimi da CCNL."
+      ),
   )
   ral_max_eur: int | None = Field(
       default=None,
-      description="RAL massima annua lorda stimata o indicata in euro (es. 50000). Se c'è un solo valore, può coincidere o restare None.",
+      description=(
+          "RAL massima annua lorda in euro come intero (es. 50000). Se è"
+          " indicato solo il minimo, lascia None."
+      ),
   )
+
+
+def _converti_importo_euro(grezzo: str) -> int | None:
+  s = grezzo.strip().replace(" ", "")
+  if not s:
+    return None
+  if "." in s and "," in s:
+    if s.rfind(".") > s.rfind(","):
+      s_num = s.replace(",", "")
+    else:
+      s_num = s.replace(".", "").replace(",", ".")
+  elif "." in s:
+    parti = s.split(".")
+    s_num = "".join(parti) if len(parti[-1]) == 3 else s
+  elif "," in s:
+    parti = s.split(",")
+    s_num = "".join(parti) if len(parti[-1]) == 3 else s.replace(",", ".")
+  else:
+    s_num = s
+  try:
+    val = int(round(float(s_num)))
+    return val if val >= 5000 else None
+  except ValueError:
+    return None
+
+
+def estrai_ral_fallback_regex(testo: str) -> tuple[int | None, int | None]:
+  pattern_annuo = re.compile(
+      r"(?:minimum\s+annual\s+gross\s+salary|annual\s+gross\s+salary|gross\s+salary|ral|stipendio\s+annuo\s+lordo)[^\n\.]{0,120}?(?:EUR|€|euro)\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{1,2})?)",
+      flags=re.IGNORECASE,
+  )
+  m = pattern_annuo.search(testo)
+  if m:
+    min_val = _converti_importo_euro(m.group(1))
+    if min_val is not None:
+      return min_val, None
+  return None, None
 
 
 def calcola_ral_fascia(
@@ -91,11 +135,23 @@ def calcola_ral_fascia(
   return "> 60.000 €"
 
 
+def _estratto_testo_utile(testo: str, max_chars: int = 16000) -> str:
+  if len(testo) <= max_chars:
+    return testo
+  meta = max_chars // 2
+  return testo[:meta] + "\n...\n" + testo[-meta:]
+
+
 def scarica_testo_pagina(url: str, timeout: int = 15) -> str:
   resp = requests.get(
       url,
       timeout=timeout,
-      headers={"User-Agent": "Mozilla/5.0 (compatible; JobScraper/1.0)"},
+      headers={
+          "User-Agent": (
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+              " (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+          )
+      },
   )
   resp.raise_for_status()
   soup = BeautifulSoup(resp.text, "html.parser")
@@ -113,10 +169,13 @@ def classifica_offerta_con_ai(
     testo_annuncio: str,
     model: str = "gemini-2.5-flash",
 ) -> dict:
+  testo_ridotto = _estratto_testo_utile(testo_annuncio, 16000)
   prompt = f"""
-Leggi attentamente il testo completo della job offer qui sotto (non limitarti ai metadati).
+Leggi attentamente il testo della job offer qui sotto (include inizio e fine dell'annuncio).
 Estrai le informazioni richieste e classificala esclusivamente nelle categorie ammesse.
-Se la RAL è scritta come "40k-45k", "42.000 € lordi", "3.000 € al mese x 13 mensilità", ecc., convertila in RAL annua lorda in euro in ral_min_eur e ral_max_eur.
+Attenzione ai numeri con punto o virgola prima di tre cifre (es. "EUR 56.000", "56,000"): indicano cinquantaseimila (56000), NON decimali.
+Se è indicato un minimo salariale annuo lordo (es. "minimum annual gross salary is EUR 56.000"), imposta ral_min_eur a 56000 e ral_max_eur a null se non c'è un massimo.
+Se la RAL è scritta come "40k-45k", "42.000 € lordi", "3.000 € al mese x 13 mensilità", convertila in RAL annua lorda in euro.
 Se non ci sono riferimenti affidabili alla RAL, imposta ral_min_eur e ral_max_eur a null.
 
 Azienda: {azienda}
@@ -124,7 +183,7 @@ URL: {url_annuncio}
 
 Testo annuncio:
 \"\"\"
-{testo_annuncio[:15000]}
+{testo_ridotto}
 \"\"\"
 """
   response = client.models.generate_content(
@@ -138,7 +197,13 @@ Testo annuncio:
   )
 
   parsed = OffertaClassificata(**json.loads(response.text))
-  ral_fascia = calcola_ral_fascia(parsed.ral_min_eur, parsed.ral_max_eur)
+  ral_min = parsed.ral_min_eur
+  ral_max = parsed.ral_max_eur
+
+  if ral_min is None and ral_max is None:
+    ral_min, ral_max = estrai_ral_fallback_regex(testo_annuncio)
+
+  ral_fascia = calcola_ral_fascia(ral_min, ral_max)
 
   return {
       "azienda": azienda,
@@ -151,14 +216,14 @@ Testo annuncio:
       "livello_seniority": parsed.livello_seniority or "",
       "tipo_contratto": parsed.tipo_contratto or "",
       "ral_fascia": ral_fascia,
-      "ral_min_eur": parsed.ral_min_eur if parsed.ral_min_eur is not None else "",
-      "ral_max_eur": parsed.ral_max_eur if parsed.ral_max_eur is not None else "",
+      "ral_min_eur": ral_min if ral_min is not None else "",
+      "ral_max_eur": ral_max if ral_max is not None else "",
       "url_annuncio": url_annuncio,
   }
 
 
 def leggi_aziende_target(csv_path: Path) -> list[dict]:
-  with csv_path.open("r", encoding="utf-8", newline="") as f:
+  with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
     return list(csv.DictReader(f))
 
 
@@ -205,6 +270,7 @@ def main() -> None:
     )
 
   targets = leggi_aziende_target(target_path)
+  print(f"Righe lette da aziende_target.csv: {len(targets)}")
   risultati: list[dict] = []
 
   for idx, row in enumerate(targets, start=1):
@@ -216,10 +282,13 @@ def main() -> None:
         or ""
     ).strip()
     if not url:
+      print(f"[Riga {idx}] Nessun URL valido per '{azienda}', salto.")
       continue
 
     try:
       testo = scarica_testo_pagina(url)
+      if not testo.strip():
+        raise ValueError("Testo pagina vuoto")
       classificazione = classifica_offerta_con_ai(client, azienda, url, testo)
       risultati.append({
           "id_offerta": row.get("id_offerta") or str(idx),
@@ -229,7 +298,13 @@ def main() -> None:
           **classificazione,
           "fonte_careers": row.get("fonte_careers") or url,
       })
+      print(
+          f"[Riga {idx}] OK: {classificazione['titolo_offerta']} | RAL:"
+          f" {classificazione['ral_fascia']}"
+          f" ({classificazione['ral_min_eur']}-{classificazione['ral_max_eur']})"
+      )
     except Exception as exc:
+      print(f"[Riga {idx}] ERRORE su {url}: {exc}")
       risultati.append({
           "id_offerta": row.get("id_offerta") or str(idx),
           "data_pubblicazione": row.get("data_pubblicazione") or "",
