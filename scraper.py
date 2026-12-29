@@ -1,4 +1,5 @@
 import csv
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -45,7 +46,9 @@ FasciaRAL = Literal[
 
 
 class OffertaClassificata(BaseModel):
-  titolo_offerta: str = Field(description="Titolo della posizione lavorativa")
+  titolo_offerta: str = Field(
+      description="Titolo della posizione lavorativa o sezione carriere"
+  )
   stato_paese: str | None = Field(default=None, description="Paese / Nazione")
   citta: str | None = Field(default=None, description="Città o località")
   modalita_lavoro: ModalitaLavoro = Field(
@@ -59,11 +62,16 @@ class OffertaClassificata(BaseModel):
   )
   livello_seniority: str | None = Field(
       default=None,
-      description="Es. Junior, Mid, Senior, Lead, Manager, Internship, Non specificato",
+      description=(
+          "Es. Junior, Mid, Senior, Lead, Manager, Internship, Non specificato"
+      ),
   )
   tipo_contratto: str | None = Field(
       default=None,
-      description="Es. Tempo indeterminato, Tempo determinato, Stage, P.IVA, Consulenza, Non specificato",
+      description=(
+          "Es. Tempo indeterminato, Tempo determinato, Stage, P.IVA,"
+          " Consulenza, Non specificato"
+      ),
   )
   ral_min_eur: int | None = Field(
       default=None,
@@ -165,13 +173,14 @@ def scarica_testo_pagina(url: str, timeout: int = 15) -> str:
 def classifica_offerta_con_ai(
     client: genai.Client,
     azienda: str,
+    paese_default: str,
     url_annuncio: str,
     testo_annuncio: str,
     model: str = "gemini-2.5-flash",
 ) -> dict:
   testo_ridotto = _estratto_testo_utile(testo_annuncio, 16000)
   prompt = f"""
-Leggi attentamente il testo della job offer qui sotto (include inizio e fine dell'annuncio).
+Leggi attentamente il testo qui sotto (include inizio e fine della pagina).
 Estrai le informazioni richieste e classificala esclusivamente nelle categorie ammesse.
 Attenzione ai numeri con punto o virgola prima di tre cifre (es. "EUR 56.000", "56,000"): indicano cinquantaseimila (56000), NON decimali.
 Se è indicato un minimo salariale annuo lordo (es. "minimum annual gross salary is EUR 56.000"), imposta ral_min_eur a 56000 e ral_max_eur a null se non c'è un massimo.
@@ -179,9 +188,10 @@ Se la RAL è scritta come "40k-45k", "42.000 € lordi", "3.000 € al mese x 13
 Se non ci sono riferimenti affidabili alla RAL, imposta ral_min_eur e ral_max_eur a null.
 
 Azienda: {azienda}
+Paese di riferimento: {paese_default}
 URL: {url_annuncio}
 
-Testo annuncio:
+Testo pagina:
 \"\"\"
 {testo_ridotto}
 \"\"\"
@@ -208,7 +218,7 @@ Testo annuncio:
   return {
       "azienda": azienda,
       "titolo_offerta": parsed.titolo_offerta,
-      "stato_paese": parsed.stato_paese or "",
+      "stato_paese": parsed.stato_paese or paese_default or "",
       "citta": parsed.citta or "",
       "modalita_lavoro": parsed.modalita_lavoro,
       "industry": parsed.industry,
@@ -224,7 +234,36 @@ Testo annuncio:
 
 def leggi_aziende_target(csv_path: Path) -> list[dict]:
   with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
-    return list(csv.DictReader(f))
+    sample = f.read(2048)
+    f.seek(0)
+    try:
+      dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+      reader = csv.DictReader(f, dialect=dialect)
+    except csv.Error:
+      reader = csv.DictReader(f)
+    return list(reader)
+
+
+def estrai_url_da_riga(row: dict) -> str:
+  lower_map = {
+      (k or "").strip().lower(): (v or "").strip() for k, v in row.items()
+  }
+  for chiave in (
+      "url_careers",
+      "url_annuncio",
+      "url",
+      "fonte_careers",
+      "career_url",
+      "careers_url",
+      "link",
+  ):
+    val = lower_map.get(chiave, "")
+    if val:
+      if val.startswith(("http://", "https://")):
+        return val
+      if "." in val and " " not in val:
+        return "https://" + val
+  return ""
 
 
 def salva_risultati_csv(rows: list[dict], out_path: Path) -> None:
@@ -272,15 +311,16 @@ def main() -> None:
   targets = leggi_aziende_target(target_path)
   print(f"Righe lette da aziende_target.csv: {len(targets)}")
   risultati: list[dict] = []
+  adesso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
   for idx, row in enumerate(targets, start=1):
+    stato_riga = (row.get("attiva") or "SI").strip().upper()
+    if stato_riga in ("NO", "FALSE", "0"):
+      continue
+
     azienda = (row.get("azienda") or "").strip()
-    url = (
-        row.get("url_annuncio")
-        or row.get("url")
-        or row.get("fonte_careers")
-        or ""
-    ).strip()
+    paese = (row.get("stato_sede") or "").strip()
+    url = estrai_url_da_riga(row)
     if not url:
       print(f"[Riga {idx}] Nessun URL valido per '{azienda}', salto.")
       continue
@@ -289,14 +329,16 @@ def main() -> None:
       testo = scarica_testo_pagina(url)
       if not testo.strip():
         raise ValueError("Testo pagina vuoto")
-      classificazione = classifica_offerta_con_ai(client, azienda, url, testo)
+      classificazione = classifica_offerta_con_ai(
+          client, azienda, paese, url, testo
+      )
       risultati.append({
-          "id_offerta": row.get("id_offerta") or str(idx),
-          "data_pubblicazione": row.get("data_pubblicazione") or "",
-          "ultimo_controllo": "",
-          "attiva": row.get("attiva") or "TRUE",
+          "id_offerta": (row.get("id_azienda") or str(idx)).strip(),
+          "data_pubblicazione": adesso[:10],
+          "ultimo_controllo": adesso,
+          "attiva": "SI",
           **classificazione,
-          "fonte_careers": row.get("fonte_careers") or url,
+          "fonte_careers": url,
       })
       print(
           f"[Riga {idx}] OK: {classificazione['titolo_offerta']} | RAL:"
@@ -306,13 +348,13 @@ def main() -> None:
     except Exception as exc:
       print(f"[Riga {idx}] ERRORE su {url}: {exc}")
       risultati.append({
-          "id_offerta": row.get("id_offerta") or str(idx),
-          "data_pubblicazione": row.get("data_pubblicazione") or "",
-          "ultimo_controllo": "",
-          "attiva": "FALSE",
+          "id_offerta": (row.get("id_azienda") or str(idx)).strip(),
+          "data_pubblicazione": adesso[:10],
+          "ultimo_controllo": adesso,
+          "attiva": "NO",
           "azienda": azienda,
           "titolo_offerta": f"ERRORE: {exc}",
-          "stato_paese": "",
+          "stato_paese": paese,
           "citta": "",
           "modalita_lavoro": "Non specificata",
           "industry": "Altro / Non specificato",
@@ -323,7 +365,7 @@ def main() -> None:
           "ral_min_eur": "",
           "ral_max_eur": "",
           "url_annuncio": url,
-          "fonte_careers": row.get("fonte_careers") or url,
+          "fonte_careers": url,
       })
 
   salva_risultati_csv(risultati, output_path)
