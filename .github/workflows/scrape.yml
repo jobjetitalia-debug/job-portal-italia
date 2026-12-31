@@ -1,41 +1,76 @@
-name: Aggiorna Offerte di Lavoro
+
+name: JobJet Italia - Aggiornamento offerte
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "0 7 * * 1,4"
+
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: jobjet-scraper
+  cancel-in-progress: false
+
 jobs:
-  scrape:
+  scrape-offerte:
+
     runs-on: ubuntu-latest
+
+    timeout-minutes: 180
+
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Configura Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
       - name: Installa dipendenze
-        run: pip install -r requirements.txt
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verifica sintassi Python
+        run: |
+          python -m py_compile scraper.py
 
       - name: Esegui scraper
         env:
-          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
-          SHEET_ID: ${{ secrets.SHEET_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python scraper.py
+          GEMINI_MODEL: gemini-2.5-flash
+          MAX_OFFERTE_PER_AZIENDA: "15"
+          HTTP_TIMEOUT: "25"
+          PAUSA_RICHIESTE: "0.5"
 
-      - name: Salva dati aggiornati su GitHub
         run: |
+          python scraper.py
+
+      - name: Verifica risultato
+        run: |
+          test -f data/offerte_classificate.csv
+          echo "CSV generato correttamente"
+
+      - name: Salva risultati su GitHub
+        run: |
+
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/
-          if ! git diff --staged --quiet; then
-            git commit -m "Aggiorna offerte di lavoro"
+
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add data/offerte_classificate.csv
+
+          if git diff --cached --quiet; then
+            echo "Nessuna modifica ai risultati"
+          else
+            git commit -m "Aggiornamento automatico offerte JobJet Italia"
             git push
           fi
