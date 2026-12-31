@@ -2,9 +2,9 @@
 name: JobJet Italia - Aggiornamento offerte
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "0 7 * * 1,4"
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -34,45 +34,45 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verifica sintassi Python
+      - name: Controlla sintassi
         run: python -m py_compile scraper.py
 
-      - name: Verifica configurazione
+      - name: Controlla configurazione Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          test -n "$GEMINI_API_KEY" || {
+          if [ -z "$GEMINI_API_KEY" ]; then
             echo "ERRORE: GEMINI_API_KEY mancante"
             exit 1
-          }
+          fi
 
       - name: Esegui scraper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
-          MAX_OFFERTE_PER_AZIENDA: "15"
+          MAX_OFFERTE_PER_AZIENDA: "10"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
         run: python scraper.py
 
-      - name: Verifica risultato
+      - name: Verifica offerte
         run: |
           python - <<'PY'
           import csv
           from pathlib import Path
 
-          file = Path("data/offerte_classificate.csv")
+          path = Path("data/offerte_classificate.csv")
 
-          if not file.exists():
+          if not path.exists():
               raise SystemExit("ERRORE: CSV non generato")
 
-          with file.open(encoding="utf-8-sig", newline="") as f:
-              righe = list(csv.DictReader(f))
+          with path.open(encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
 
-          if not righe:
-              raise SystemExit("ERRORE: zero offerte valide")
+          if len(rows) == 0:
+              raise SystemExit("ERRORE: nessuna offerta valida")
 
-          print(f"Offerte valide: {len(righe)}")
+          print(f"Controllo superato: {len(rows)} offerte.")
           PY
 
       - name: Salva risultati su GitHub
