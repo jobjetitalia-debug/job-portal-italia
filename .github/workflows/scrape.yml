@@ -4,7 +4,6 @@ name: JobJet Italia - Aggiornamento offerte
 on:
   schedule:
     - cron: "0 7 * * 1,4"
-
   workflow_dispatch:
 
 permissions:
@@ -16,13 +15,10 @@ concurrency:
 
 jobs:
   scrape-offerte:
-
     runs-on: ubuntu-latest
-
-    timeout-minutes: 180
+    timeout-minutes: 60
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -39,32 +35,50 @@ jobs:
           pip install -r requirements.txt
 
       - name: Verifica sintassi Python
+        run: python -m py_compile scraper.py
+
+      - name: Verifica configurazione
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python -m py_compile scraper.py
+          test -n "$GEMINI_API_KEY" || {
+            echo "ERRORE: GEMINI_API_KEY mancante"
+            exit 1
+          }
 
       - name: Esegui scraper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: gemini-2.5-flash
+          GEMINI_MODEL: gemini-3.5-flash-lite
           MAX_OFFERTE_PER_AZIENDA: "15"
-          HTTP_TIMEOUT: "25"
+          HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
-
-        run: |
-          python scraper.py
+        run: python scraper.py
 
       - name: Verifica risultato
         run: |
-          test -f data/offerte_classificate.csv
-          echo "CSV generato correttamente"
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          file = Path("data/offerte_classificate.csv")
+
+          if not file.exists():
+              raise SystemExit("ERRORE: CSV non generato")
+
+          with file.open(encoding="utf-8-sig", newline="") as f:
+              righe = list(csv.DictReader(f))
+
+          if not righe:
+              raise SystemExit("ERRORE: zero offerte valide")
+
+          print(f"Offerte valide: {len(righe)}")
+          PY
 
       - name: Salva risultati su GitHub
         run: |
-
           git config user.name "github-actions[bot]"
-
-          git config user.email \
-            "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add data/offerte_classificate.csv
 
