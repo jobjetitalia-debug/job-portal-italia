@@ -266,7 +266,7 @@ def normalizza_dipartimento(dipartimento):
     return DIPARTIMENTI_CANONICI.get(valore.casefold(), valore or "Altro / Non specificato")
 def normalizza_modalita(modalita):
     chiave = normalizza_testo(modalita).casefold().replace("-", " ")
-    alias = {"remote": "Da remoto", "remoto": "Da remoto", "fully remote": "Da remoto",
+    alias = {"remote": "Da remoto", "remoto": "Da remoto", "da remoto": "Da remoto", "fully remote": "Da remoto",
              "hybrid": "Ibrido", "ibrido": "Ibrido", "on site": "In sede",
              "onsite": "In sede", "in office": "In sede", "in sede": "In sede"}
     return alias.get(chiave, "Non specificata")
@@ -714,6 +714,17 @@ def estrai_ral_regex(testo):
                 return importo, None
 
     return None, None
+
+
+def valida_importo_ral(importo):
+    if importo is None:
+        return None
+    try:
+        valore = int(importo)
+    except (TypeError, ValueError):
+        return None
+    # Evita valori mensili scambiati per annuali e importi palesemente errati.
+    return valore if 1000 <= valore <= 1000000 else None
 
 
 def calcola_fascia_ral(minimo, massimo):
@@ -1599,18 +1610,13 @@ TESTO ANNUNCIO:
         ral_min = risultato.ral_min_eur
         ral_max = risultato.ral_max_eur
 
-    if ral_min and ral_max and ral_min > ral_max:
+    ral_min = valida_importo_ral(ral_min)
+    ral_max = valida_importo_ral(ral_max)
+
+    if ral_min is not None and ral_max is not None and ral_min > ral_max:
         ral_min, ral_max = ral_max, ral_min
 
     modalita = risultato.modalita_lavoro
-
-    if modalita not in (
-        "Remoto",
-        "Ibrido",
-        "In sede",
-        "Non specificata",
-    ):
-        modalita = "Non specificata"
 
     return {
         "azienda": azienda,
