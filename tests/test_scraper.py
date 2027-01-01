@@ -57,6 +57,7 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertFalse(scraper.is_job_detail_url("https://careers.example.com/careers/interview-process"))
         self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/en_US/careers/Home"))
         self.assertFalse(scraper.is_job_detail_url("https://www.enel.com/careers/teams"))
+        self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobOpeningsLegal"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobDetail/24742?team=Commercial"))
         self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
@@ -66,6 +67,16 @@ class TestNormalizzazione(unittest.TestCase):
     def test_rilevamento_board_workday(self):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
+
+    def test_link_annunci_successfactors_chiesi(self):
+        html = """
+        <html><body>
+          <a href="/job/Parma-Engineer/1378927057/">Engineer</a>
+          <a href="/search/">Search jobs</a>
+        </body></html>
+        """
+        urls = scraper.scopri_link_offerte("https://careers.chiesi.com/search/", html)
+        self.assertEqual(urls, ["https://careers.chiesi.com/job/Parma-Engineer/1378927057"])
 
     def test_greenhouse_datadog_api_e_metadata(self):
         risposta = Mock()
@@ -84,7 +95,7 @@ class TestNormalizzazione(unittest.TestCase):
         with patch.object(scraper.SESSION, "get", return_value=risposta) as get:
             urls = scraper.scopri_link_offerte_greenhouse("https://careers.datadoghq.com/")
         self.assertEqual(len(urls), 1)
-        self.assertEqual(urls[0], "https://careers.datadoghq.com/detail/12345?gh_jid=12345")
+        self.assertEqual(urls[0], "https://careers.datadoghq.com/detail/12345/?gh_jid=12345")
         self.assertIn("boards-api.greenhouse.io", get.call_args.args[0])
         testo = scraper.recupera_dati_annuncio_greenhouse(urls[0])
         self.assertIn("Senior Software Engineer", testo)
