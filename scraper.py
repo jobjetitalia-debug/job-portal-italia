@@ -917,13 +917,9 @@ def is_job_detail_url(url):
 
 def scopri_link_offerte(base_url, html):
 
-    if not html:
-        return []
-
     link_deel = scopri_link_offerte_deel(base_url)
-    if not link_deel:
-        # Alcune aziende, come Klarna, ospitano il board su Deel ma
-        # lo collegano dalla pagina Careers aziendale.
+    if not link_deel and html:
+        # Alcune aziende collegano il board Deel dalla pagina Careers ufficiale.
         soup_board = BeautifulSoup(html, "html.parser")
         for anchor in soup_board.find_all("a", href=True):
             target = urljoin(base_url, anchor["href"].strip())
@@ -935,8 +931,21 @@ def scopri_link_offerte(base_url, html):
         return link_deel
 
     link_workday = scopri_link_offerte_workday(base_url)
+    if not link_workday and html:
+        # Se la pagina Careers rimanda a un board Workday esterno,
+        # interroga direttamente l'API CXS del board individuato.
+        soup_board = BeautifulSoup(html, "html.parser")
+        for anchor in soup_board.find_all("a", href=True):
+            target = urljoin(base_url, anchor["href"].strip())
+            if is_workday_url(target):
+                link_workday = scopri_link_offerte_workday(target)
+                if link_workday:
+                    break
     if link_workday:
         return link_workday
+
+    if not html:
+        return []
 
     link_jsonld = estrai_url_jobposting_jsonld(base_url, html)
     if link_jsonld:
