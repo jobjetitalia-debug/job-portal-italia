@@ -64,6 +64,7 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
         self.assertTrue(scraper.is_job_detail_url("https://bendingspoons.hire.trakstar.com/jobs/fk06jac"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.ashbyhq.com/satispay/45744663-4768-48d1-81c9-218eb54a2027"))
+        self.assertTrue(scraper.is_job_detail_url("https://kikomilano.recruitee.com/o/beauty-advisor-150"))
 
     def test_rilevamento_board_workday(self):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
