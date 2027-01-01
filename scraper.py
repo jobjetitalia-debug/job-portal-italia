@@ -1545,6 +1545,13 @@ def scopri_link_offerte_phenom(base_url, html):
                 config["refNum"],
                 len(risultati),
             )
+        elif jobs:
+            log.warning(
+                "Phenom %s: %s record ricevuti ma nessun URL costruibile; campi=%s",
+                config["refNum"],
+                len(jobs),
+                list(jobs[0].keys()) if isinstance(jobs[0], dict) else type(jobs[0]).__name__,
+            )
         return risultati[:MAX_CANDIDATI_PER_AZIENDA]
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
         log.warning("Phenom widget non disponibile per %s: %s", config["refNum"], exc)
@@ -1796,6 +1803,12 @@ def scopri_link_offerte(base_url, html):
     # percorso degli asset CDN: non tutti stampano la chiave letterale "refNum".
     config_phenom = estrai_config_phenom(html, base_url)
     if config_phenom:
+        log.info(
+            "Phenom rilevato | refNum=%s | locale=%s | siteType=%s",
+            config_phenom.get("refNum"),
+            config_phenom.get("locale"),
+            config_phenom.get("siteType"),
+        )
         link_phenom = scopri_link_offerte_phenom(base_url, html)
         if link_phenom:
             return link_phenom
