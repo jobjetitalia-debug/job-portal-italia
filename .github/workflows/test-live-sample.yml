@@ -45,13 +45,13 @@ jobs:
               reader = csv.DictReader(f)
               fields = reader.fieldnames
               rows = list(reader)
-          target = next((r for r in rows if r.get("azienda") == "Snam"), None)
-          if target is None:
-              raise SystemExit("Snam non presente nel CSV target.")
+          targets = [r for name in ("Snam", "Golden Goose") for r in rows if r.get("azienda") == name]
+          if len(targets) != 2:
+              raise SystemExit("Snam o Golden Goose non presenti nel CSV target.")
           with path.open("w", encoding="utf-8", newline="") as f:
               writer = csv.DictWriter(f, fieldnames=fields)
               writer.writeheader()
-              writer.writerow(target)
+              writer.writerows(targets)
           for name in (
               "data/offerte_classificate.csv",
               "data/database_offerte.csv",
@@ -60,7 +60,7 @@ jobs:
               "data/scraper.log",
           ):
               Path(name).unlink(missing_ok=True)
-          print("Campione live: Snam (Workday), una sola azienda.")
+          print("Campione live: Snam (Workday) e Golden Goose (Oracle), due aziende.")
           PY
 
       - name: Prima scansione live con Gemini
@@ -107,8 +107,8 @@ jobs:
           seconda = metriche("data/scraper.log")
           print(f"Prima scansione: Gemini={prima[0]}, cache={prima[1]}")
           print(f"Seconda scansione: Gemini={seconda[0]}, cache={seconda[1]}")
-          if seconda[1] < 1:
-              raise SystemExit("La seconda scansione non ha riutilizzato la cache.")
+          if seconda[1] < 2:
+              raise SystemExit("La seconda scansione non ha riutilizzato entrambe le classificazioni.")
           if seconda[0] > prima[0]:
               raise SystemExit("La seconda scansione ha aumentato le chiamate Gemini.")
 
@@ -118,8 +118,9 @@ jobs:
           with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
               rows = list(csv.DictReader(f))
           print(f"Offerte valide nel CSV: {len(rows)}")
-          if not rows:
-              raise SystemExit("Nessuna offerta valida classificata nel campione live.")
+          presenti = {r.get("azienda") for r in rows}
+          if not {"Snam", "Golden Goose"}.issubset(presenti):
+              raise SystemExit("Copertura live incompleta: " + ", ".join(sorted(presenti)))
           PY
 
       - name: Carica risultati e log
