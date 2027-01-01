@@ -158,7 +158,7 @@ jobs:
           def metriche(percorso):
               testo = Path(percorso).read_text(encoding="utf-8", errors="replace")
               def valore(etichetta):
-                  match = re.findall(etichetta + r":\\s*(\\d+)", testo)
+                  match = re.findall(etichetta + r":\s*(\d+)", testo)
                   if not match:
                       raise SystemExit("Metrica assente nel log: " + etichetta)
                   return int(match[-1])
@@ -232,6 +232,25 @@ jobs:
                   )
           if len(rows) < minimo_offerte:
               raise SystemExit("Copertura campione insufficiente: solo %s offerte valide (minimo %s)." % (len(rows), minimo_offerte))
+
+          archivio_path = Path("data/database_offerte.csv")
+          if not archivio_path.exists():
+              raise SystemExit("Database storico non generato.")
+          with archivio_path.open("r", encoding="utf-8-sig", newline="") as file:
+              archivio_reader = csv.DictReader(file)
+              campi_archivio = set(archivio_reader.fieldnames or [])
+              archivio_rows = list(archivio_reader)
+          richiesti_archivio = {"url_annuncio", "azienda", "presente_ultima_scansione"}
+          if richiesti_archivio - campi_archivio:
+              raise SystemExit("Schema database storico incompleto.")
+          urls_archivio = [r.get("url_annuncio", "") for r in archivio_rows]
+          if len(urls_archivio) != len(set(urls_archivio)):
+              raise SystemExit("URL duplicati nel database storico.")
+          if any(r.get("presente_ultima_scansione") != "SI" for r in archivio_rows):
+              raise SystemExit("Il database storico contiene offerte non marcate correttamente per l'ultima scansione.")
+          if not {r["url_annuncio"] for r in rows}.issubset(set(urls_archivio)):
+              raise SystemExit("Il database storico non contiene tutte le offerte correnti.")
+          print("Database storico valido: %s offerte uniche." % len(archivio_rows))
 
           ids, urls = set(), set()
           for n, row in enumerate(rows, 1):
