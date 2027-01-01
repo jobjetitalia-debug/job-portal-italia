@@ -50,6 +50,7 @@ def analizza_azienda(row):
             "jobs.deel.com" in host
             or scraper.is_workday_url(url)
             or scraper.is_oracle_url(url)
+            or "smartrecruiters.com" in host
         )
 
         if ats_diretto:
