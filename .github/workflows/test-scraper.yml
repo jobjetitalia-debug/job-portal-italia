@@ -70,6 +70,8 @@ jobs:
               "Golden Goose": "https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
               "Brembo": "https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
               "Nexi": "https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+              "Amplifon": "https://efuf.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/it/sites/CX_1/jobs",
+              "Honeywell": "https://ibqbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Honeywell/jobs",
           }
           for azienda, board in boards.items():
               urls = scraper.scopri_link_offerte_oracle(board)
@@ -147,6 +149,8 @@ jobs:
               "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
               "Danone": "https://talent.careers.danone.com/jobs",
               "Snowflake": "https://careers.snowflake.com/us/en/search-results",
+              "Carlsberg SuccessFactors": "https://careers.carlsberg.com/viewalljobs/?locale=it_IT",
+              "Alstom SuccessFactors": "https://jobsearch.alstom.com/search/",
           }
           for azienda, board in boards.items():
               if "smartrecruiters.com" in board:
