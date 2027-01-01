@@ -22,6 +22,8 @@ from pydantic import BaseModel, Field
 
 # ============================================================
 # CONFIGURAZIONE
+
+# Test controllato GitHub Actions: esecuzione limitata alle aziende campione.
 # ============================================================
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
