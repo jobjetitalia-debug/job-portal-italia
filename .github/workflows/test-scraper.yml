@@ -14,6 +14,11 @@ on:
         required: false
         default: "Enel, Satispay, Airbus, Datadog, Klarna, Chiesi Farmaceutici, TotalEnergies, Nexi, Bending Spoons, Ferrero, Sanofi, Booking.com"
         type: string
+      esegui_scraper_live:
+        description: "Esegui una scansione reale con Gemini (consuma quota API)"
+        required: true
+        default: false
+        type: boolean
       verifica_seconda_scansione:
         description: "Esegui una seconda scansione per verificare il riuso della cache"
         required: true
@@ -131,6 +136,7 @@ jobs:
           PY
 
       - name: Esegui scraper in modalità test
+        if: github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -143,7 +149,7 @@ jobs:
         run: python scraper.py
 
       - name: Verifica riuso cache con una seconda scansione
-        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verifica_seconda_scansione)
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live && inputs.verifica_seconda_scansione
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -184,7 +190,7 @@ jobs:
           PY
 
       - name: Verifica qualità dei risultati
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
         env:
           AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
