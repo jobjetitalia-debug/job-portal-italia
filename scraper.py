@@ -664,22 +664,18 @@ def estrai_ral_regex(testo):
 
         return minimo, massimo
 
-    # Intervalli in euro con indicazione retributiva.
-
+    # Intervalli in euro: accetta il simbolo valuta su entrambi i valori.
     match = re.search(
         r"(?:ral|salary|gross|stipendio|compenso|retribuzione)"
         r".{0,100}?"
         r"(\d{1,3}(?:[.,]\d{3})+)"
-        r"\s*[-–]\s*"
+        r"\s*(?:€|eur|euro)?\s*[-–]\s*"
         r"(\d{1,3}(?:[.,]\d{3})+)",
         testo,
     )
-
     if match:
-
         minimo = converti_importo(match.group(1))
         massimo = converti_importo(match.group(2))
-
         if minimo and massimo:
             return minimo, massimo
 
@@ -700,24 +696,22 @@ def estrai_ral_regex(testo):
         if importo:
             return importo * int(match.group(2)), None
 
-    # RAL annuale esplicita.
-
+    # Importo annuale esplicito, sia con valuta prima sia dopo il numero.
     match = re.search(
         r"(?:ral|salary|gross salary|annual salary|"
         r"stipendio annuo lordo|retribuzione annua lorda|"
         r"compenso annuo|annual gross)"
-        r".{0,100}?"
-        r"(?:€|eur|euro)\s*"
-        r"(\d{1,3}(?:[.,]\d{3})+)",
+        r".{0,60}?"
+        r"(?:€|eur|euro)?\s*"
+        r"(\d{1,3}(?:[.,]\d{3})+|\d{4,6})\s*(?:€|eur|euro)?",
         testo,
     )
-
     if match:
-
-        importo = converti_importo(match.group(1))
-
-        if importo:
-            return importo, None
+        contesto_successivo = testo[match.end():match.end() + 24]
+        if not re.search(r"(?:al mese|mensile|monthly|per month|/month)", contesto_successivo):
+            importo = converti_importo(match.group(1))
+            if importo:
+                return importo, None
 
     return None, None
 
