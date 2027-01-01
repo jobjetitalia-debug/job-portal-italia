@@ -58,7 +58,7 @@ jobs:
           from pathlib import Path
 
           path = Path("aziende_target.csv")
-          richieste = {"Satispay", "Revolut", "SAP Italia"}
+          richieste = {"Satispay", "Revolut", "SAP Italia", "Bending Spoons"}
 
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
@@ -73,7 +73,7 @@ jobs:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
 
           selezionate = []
-          for nome in ("Satispay", "Revolut", "SAP Italia"):
+          for nome in ("Satispay", "Revolut", "SAP Italia", "Bending Spoons"):
               trovata = next(
                   (r for r in righe
                    if (r.get("azienda") or "").strip().casefold() == nome.casefold()),
