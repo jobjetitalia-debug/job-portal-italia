@@ -7,6 +7,7 @@ import os
 import re
 import time
 import unicodedata
+import xml.etree.ElementTree as ET
 
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1091,11 +1092,19 @@ def scopri_link_offerte(base_url, html):
 
 
 
+def estrai_loc_sitemap(contenuto_xml):
+    root = ET.fromstring(contenuto_xml)
+    return [
+        (element.text or "").strip()
+        for element in root.iter()
+        if element.tag.rsplit("}", 1)[-1].lower() == "loc"
+    ]
+
+
 def scopri_link_offerte_deel(base_url):
     """
-    Deel pubblica i job board tenant su jobs.deel.com/{slug}.
-    Il sitemap pubblico contiene gli URL degli annunci; evita l'API
-    /api che il robots.txt del servizio esclude.
+    Legge il sitemap pubblico Deel con il parser XML standard di Python;
+    non richiede lxml né endpoint API privati.
     """
     parsed = urlparse(base_url)
     parti = [p for p in parsed.path.split("/") if p]
@@ -1103,25 +1112,40 @@ def scopri_link_offerte_deel(base_url):
         return []
     slug = parti[0]
     sitemap_url = f"https://jobs.deel.com/{slug}/sitemap.xml"
-    try:
-        response = SESSION.get(sitemap_url, timeout=TIMEOUT)
+    risultati = []
+    visti_job = set()
+    visti_sitemap = set()
+
+    def visita_sitemap(url, profondita=0):
+        if url in visti_sitemap or profondita > 2 or len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+            return
+        visti_sitemap.add(url)
+        response = SESSION.get(url, timeout=TIMEOUT)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, "xml")
-        risultati = []
-        visti = set()
-        for loc in soup.find_all("loc"):
-            url = pulisci_url(loc.get_text(strip=True))
-            if "jobs.deel.com" in urlparse(url).netloc.lower() and "/job-details/" in url and url not in visti:
-                visti.add(url)
-                risultati.append(url)
+        for loc in estrai_loc_sitemap(response.content):
+            loc_url = urljoin(url, loc)
+            parsed_loc = urlparse(loc_url)
+            if parsed_loc.netloc.lower() not in ("jobs.deel.com", "www.jobs.deel.com"):
+                continue
+            if "/job-details/" in parsed_loc.path:
+                loc_url = pulisci_url(loc_url)
+                if loc_url not in visti_job:
+                    visti_job.add(loc_url)
+                    risultati.append(loc_url)
+                    if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                        return
+            elif parsed_loc.path.lower().endswith(".xml"):
+                visita_sitemap(loc_url, profondita + 1)
                 if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
-                    break
+                    return
+
+    try:
+        visita_sitemap(sitemap_url)
         log.info("Deel sitemap: %s annunci individuati per board %s", len(risultati), slug)
         return risultati
-    except (requests.RequestException, ValueError) as exc:
+    except (requests.RequestException, ET.ParseError, ValueError) as exc:
         log.warning("Deel sitemap non disponibile per %s: %s", slug, exc)
         return []
-
 
 def recupera_dati_annuncio_deel(url):
     """
