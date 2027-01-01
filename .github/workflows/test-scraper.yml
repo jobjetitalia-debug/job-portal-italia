@@ -142,7 +142,7 @@ jobs:
         run: python scraper.py
 
       - name: Verifica riuso cache con una seconda scansione
-        if: success() && inputs.verifica_seconda_scansione
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.verifica_seconda_scansione)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
