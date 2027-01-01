@@ -115,6 +115,9 @@ jobs:
           if [ -f data/classificazioni_scartate.json ]; then
             git add data/classificazioni_scartate.json
           fi
+          if [ -f data/classificazioni_valide.json ]; then
+            git add data/classificazioni_valide.json
+          fi
 
           if git diff --cached --quiet; then
             echo "Nessuna modifica ai risultati"
