@@ -184,6 +184,9 @@ jobs:
                           js_response.raise_for_status()
                           js_text = js_response.text
                           print("CARLSBERG_SEARCH_JS_MATCHES:", [js_text[max(0, m.start()-180):m.start()+400] for m in re.finditer(r"ajax|api|search|jobUrl|jobId|viewalljobs", js_text, re.I)][:40])
+                          sitemap_response = scraper.SESSION.get("https://careers.carlsberg.com/sitemap.xml", timeout=scraper.TIMEOUT)
+                          print("CARLSBERG_SITEMAP_STATUS:", sitemap_response.status_code, "LENGTH:", len(sitemap_response.text))
+                          print("CARLSBERG_SITEMAP_JOB_URLS:", re.findall(r"<loc>(.*?)</loc>", sitemap_response.text, re.I)[:60])
                           print("CARLSBERG_DIAG_HTML:", (pagina_diag or "")[:5000])
                       except Exception as diag_exc:
                           print("CARLSBERG_DIAG_ERROR:", diag_exc)
