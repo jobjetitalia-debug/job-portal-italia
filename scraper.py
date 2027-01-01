@@ -40,6 +40,7 @@ ULTIMA_CHIAMATA_GEMINI = 0.0
 CLIENT_GEMINI_ATTIVO = None
 CLIENT_GEMINI_RISERVA = None
 ASHBY_JOB_CACHE = {}
+WORKDAY_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -867,6 +868,11 @@ def estrai_url_jobposting_jsonld(base_url, html):
     return risultati
 
 
+def is_workday_url(url):
+    host = urlparse(url).netloc.lower()
+    return bool(re.match(r"^[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com$", host))
+
+
 def is_job_detail_url(url):
     parsed = urlparse(url)
     host = parsed.netloc.lower()
@@ -1167,7 +1173,9 @@ def scopri_link_offerte_workday(base_url):
             for job in jobs:
                 external = job.get("externalPath")
                 if external:
-                    risultati.append(urljoin(f"https://{host}", external))
+                    job_url = pulisci_url(urljoin(f"https://{host}", external))
+                    risultati.append(job_url)
+                    WORKDAY_JOB_CACHE[job_url] = job
                     if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
                         break
             offset += len(jobs)
