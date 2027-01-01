@@ -1191,7 +1191,36 @@ def scopri_link_offerte_workday(base_url):
 
 
 def recupera_dati_annuncio_workday(url):
-    """Recupera descrizione e metadati dalla API CXS del singolo annuncio Workday."""
+    """Recupera prima i metadati del board, poi la descrizione CXS del singolo annuncio."""
+    cached = WORKDAY_JOB_CACHE.get(pulisci_url(url))
+    if cached:
+        locations = cached.get("locationsText") or cached.get("location") or cached.get("locations") or ""
+        if isinstance(locations, (list, tuple)):
+            locations = ", ".join(str(x) for x in locations)
+        bullets = cached.get("bulletFields") or []
+        if not isinstance(bullets, (list, tuple)):
+            bullets = [bullets]
+        dettagli = []
+        for item in bullets:
+            if isinstance(item, dict):
+                valore = item.get("fieldValue") or item.get("value") or item.get("label") or ""
+            else:
+                valore = item
+            if valore:
+                dettagli.append(str(valore))
+        campi_board = {
+            "Fonte": "Annuncio individuale pubblicato sul board ufficiale Workday",
+            "Titolo": cached.get("title"),
+            "Località": locations,
+            "Data pubblicazione": cached.get("postedOn") or cached.get("postedDate"),
+            "Dettagli": "; ".join(dettagli),
+            "ID annuncio": cached.get("bulletFields") and cached.get("jobPostingId"),
+        }
+        testo_board = "\n".join(f"{k}: {v}" for k, v in campi_board.items() if v not in (None, ""))
+        if len(testo_board) >= 60:
+            log.info("Workday metadati board riutilizzati | titolo=%s | testo=%s caratteri", cached.get("title", ""), len(testo_board))
+            return testo_board
+
     parsed = urlparse(url)
     match = re.match(r"^([a-z0-9-]+)\.wd[0-9]+\.myworkdayjobs\.com$", parsed.netloc, re.I)
     if not match:
