@@ -108,6 +108,29 @@ jobs:
           print(f"Webuild: {len(offerte)} link individuali; dettaglio verificato ({len(dettaglio)} caratteri).")
           PY
 
+      - name: Smoke test SuccessFactors, Recruitee e board jobs senza Gemini
+        run: |
+          python - <<'PY'
+          import scraper
+
+          boards = {
+              "Italgas SuccessFactors": "https://carriere.italgas.it/search/?createNewAlert=false&locationsearch=&optionsFacetsDD_customfield1=&optionsFacetsDD_customfield2=&q=",
+              "KIKO Recruitee": "https://kikomilano.recruitee.com/",
+              "DiaSorin": "https://jobs.diasorin.com/?locale=it_IT",
+          }
+          for azienda, board in boards.items():
+              html, _ = scraper.scarica_pagina(board)
+              if not html:
+                  raise SystemExit(f"{azienda}: job board non scaricabile.")
+              urls = scraper.scopri_link_offerte(board, html)
+              if not urls:
+                  raise SystemExit(f"{azienda}: nessun annuncio individuale individuato.")
+              _, testo = scraper.scarica_pagina(urls[0])
+              if len(testo or "") < 150:
+                  raise SystemExit(f"{azienda}: dettaglio annuncio incompleto.")
+              print(f"{azienda}: {len(urls)} annunci/link; dettaglio verificato ({len(testo)} caratteri).")
+          PY
+
       - name: Verifica secret Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
