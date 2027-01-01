@@ -2,6 +2,14 @@ name: Test controllato scraper JobJet
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scraper.py"
+      - "aziende_target.csv"
+      - "requirements.txt"
+      - ".github/workflows/test-scraper.yml"
 
 permissions:
   contents: read
