@@ -31,7 +31,7 @@ AZ-029,Unipol,Finance & Banking,Italia,https://www.unipol.com/it/lavora-con-noi.
 AZ-030,Allianz Italia,Finance & Banking,Italia,https://www.allianz.it/chi-siamo/lavora-con-noi.html,custom,SI
 AZ-031,AXA Italia,Finance & Banking,Italia,https://jobs.axa.com/axa-entities/axa-italy,custom,SI
 AZ-032,Cattolica Assicurazioni,Finance & Banking,Italia,https://www.cattolica.it/lavora-con-noi,custom,SI
-AZ-033,Nexi,Finance & Banking,Italia,https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,custom,SI
+AZ-033,Nexi,Finance & Banking,Italia,https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,oracle,SI
 AZ-034,Tinexta,Finance & Banking,Italia,https://job.tinexta.com/?locale=it_IT,custom,SI
 AZ-035,BNP Paribas,Finance & Banking,Francia,https://group.bnpparibas/en/careers,custom,SI
 AZ-036,Societe Generale,Finance & Banking,Francia,https://careers.societegenerale.com/,custom,SI
@@ -66,7 +66,7 @@ AZ-064,Klarna,Finance & Banking,Svezia,https://jobs.deel.com/klarna,deel,SI
 AZ-065,Booking.com,Tech & Consulenza,Paesi Bassi,https://jobs.booking.com/,custom,SI
 AZ-066,Zalando,Retail & GDO,Germania,https://jobs.zalando.com/en/jobs,custom,SI
 AZ-067,EssilorLuxottica,Moda & Luxury,Italia,https://www.essilorluxottica.com/en/careers,workday,SI
-AZ-068,Prada Group,Moda & Luxury,Italia,https://www.pradagroup.com/it/careers.html,custom,SI
+AZ-068,Prada Group,Moda & Luxury,Italia,https://jobs.1913group.com/prada.com?locale=en_US,custom,SI
 AZ-069,Moncler,Moda & Luxury,Italia,https://www.monclergroup.com/it/careers,custom,SI
 AZ-070,Brunello Cucinelli,Moda & Luxury,Italia,https://investor.brunellocucinelli.com/it/lavora-con-noi,custom,SI
 AZ-071,Salvatore Ferragamo,Moda & Luxury,Italia,https://group.ferragamo.com/it/careers,custom,SI
@@ -74,11 +74,11 @@ AZ-072,Tod's Group,Moda & Luxury,Italia,https://jobs.todsgroup.com/?locale=it_IT
 AZ-073,Max Mara Fashion Group,Moda & Luxury,Italia,https://careers.smartrecruiters.com/MaxMaraFashionGroup/,custom,SI
 AZ-074,OTB Group,Moda & Luxury,Italia,https://careers.otb.net/,custom,SI
 AZ-075,Calzedonia Group,Moda & Luxury,Italia,https://www.calzedoniagroup.com/it/lavora-con-noi,custom,SI
-AZ-076,Golden Goose,Moda & Luxury,Italia,https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,custom,SI
+AZ-076,Golden Goose,Moda & Luxury,Italia,https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,oracle,SI
 AZ-077,Zegna Group,Moda & Luxury,Italia,https://www.zegnagroup.com/it/careers/,custom,SI
 AZ-078,Armani Group,Moda & Luxury,Italia,https://www.giorgioarmani.com/it/it/careers,custom,SI
 AZ-079,LVMH,Moda & Luxury,Francia,https://www.lvmh.com/talents/,custom,SI
-AZ-080,Kering,Moda & Luxury,Francia,https://www.kering.com/en/careers/,custom,SI
+AZ-080,Kering,Moda & Luxury,Francia,https://www.kering.com/it/talenti/offerte-di-lavoro/kering-careers/,custom,SI
 AZ-081,Hermes,Moda & Luxury,Francia,https://talents.hermes.com/,custom,SI
 AZ-082,Chanel,Moda & Luxury,Francia,https://careers.chanel.com/,workday,SI
 AZ-083,Richemont,Moda & Luxury,Svizzera,https://www.richemont.com/en/careers/,custom,SI
@@ -109,8 +109,8 @@ AZ-107,Eli Lilly,Farmaceutico & Healthcare,Stati Uniti,https://careers.lilly.com
 AZ-108,Takeda,Farmaceutico & Healthcare,Giappone,https://www.takeda.com/careers/,workday,SI
 AZ-109,Stellantis,Automotive,Italia,https://www.stellantis.com/en/careers,workday,SI
 AZ-110,Ferrari,Automotive,Italia,https://www.ferrari.com/en-EN/corporate/careers,custom,SI
-AZ-111,Pirelli,Automotive,Italia,https://www.pirelli.com/global/it-it/carriere,custom,SI
-AZ-112,Brembo,Automotive,Italia,https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?location=Italy&locationLevel=country,custom,SI
+AZ-111,Pirelli,Automotive,Italia,https://corporate.pirelli.com/corporate/it-it/carriere/lavora-con-noi,custom,SI
+AZ-112,Brembo,Automotive,Italia,https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs?location=Italy&locationLevel=country,oracle,SI
 AZ-113,Iveco Group,Automotive,Italia,https://www.ivecogroup.com/careers,workday,SI
 AZ-114,Dallara,Automotive,Italia,https://www.dallara.it/it/careers,custom,SI
 AZ-115,Piaggio,Automotive,Italia,https://www.piaggiogroup.com/it/lavora-con-noi,custom,SI
@@ -171,11 +171,11 @@ AZ-169,Salcef Group,Manufacturing & Industry,Italia,https://www.salcef.com/it/la
 AZ-170,Buzzi,Manufacturing & Industry,Italia,https://www.buzzi.com/it/career-opportunities,custom,SI
 AZ-171,Cementir Holding,Manufacturing & Industry,Italia,https://www.cementirholding.com/en/people/join-us,custom,SI
 AZ-172,Sogefi,Manufacturing & Industry,Italia,https://www.sogefigroup.com/en/careers,custom,SI
-AZ-173,Interpump Group,Manufacturing & Industry,Italia,https://www.interpumpgroup.it/it/lavora-con-noi/,custom,SI
+AZ-173,Interpump Group,Manufacturing & Industry,Italia,https://inrec.intervieweb.it/interpumpgroup/it/career,intervieweb,SI
 AZ-174,Amplifon,Manufacturing & Industry,Italia,https://careers.amplifon.com/,workday,SI
 AZ-175,DiaSorin,Manufacturing & Industry,Italia,https://www.diasorin.com/it/lavora-con-noi,custom,SI
 AZ-176,Ariston Group,Manufacturing & Industry,Italia,https://www.aristongroup.com/it/carriere/,workday,SI
-AZ-177,De'Longhi,Manufacturing & Industry,Italia,https://www.delonghigroup.com/it/careers,custom,SI
+AZ-177,De'Longhi,Manufacturing & Industry,Italia,https://www.delonghigroup.com/it/persone/careers,custom,SI
 AZ-178,Whirlpool EMEA,Manufacturing & Industry,Italia,https://emeacareers.whirlpool.com/,workday,SI
 AZ-179,Candy Hoover Group,Manufacturing & Industry,Italia,https://www.candy-hoover.com/careers/,custom,SI
 AZ-180,Fater,Manufacturing & Industry,Italia,https://www.fatergroup.com/it/lavora-con-noi,custom,SI
