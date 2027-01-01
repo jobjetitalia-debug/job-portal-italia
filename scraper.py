@@ -348,7 +348,6 @@ PAESI_EXTRA_EUROPEI = {
 }
 CITTA_EXTRA_EUROPA = {
     "riyadh": "Saudi Arabia",
-    "santiago": "Chile",
     "dalian": "China",
     "sao leopoldo": "Brazil",
 }
