@@ -1,0 +1,61 @@
+import unittest
+
+import scraper
+
+
+class TestNormalizzazione(unittest.TestCase):
+    def test_paesi_europei_e_alias(self):
+        self.assertTrue(scraper.paese_europeo("Germany"))
+        self.assertTrue(scraper.paese_europeo("Luxembourg"))
+        self.assertFalse(scraper.paese_europeo("United States"))
+        self.assertEqual(scraper.normalizza_paese_output("Germany"), "Germania")
+        self.assertEqual(scraper.normalizza_paese_output("Luxembourg"), "Lussemburgo")
+
+    def test_citta(self):
+        self.assertEqual(scraper.normalizza_citta("Milan"), "Milano")
+        self.assertEqual(scraper.normalizza_citta("Berlin"), "Berlino")
+        self.assertEqual(scraper.normalizza_citta("Roma"), "Roma")
+
+    def test_modalita(self):
+        self.assertEqual(scraper.normalizza_modalita("Remote"), "Da remoto")
+        self.assertEqual(scraper.normalizza_modalita("Hybrid"), "Ibrido")
+        self.assertEqual(scraper.normalizza_modalita("On-site"), "In sede")
+
+    def test_classificazioni(self):
+        self.assertEqual(scraper.normalizza_industry("Finance & Banking"), "Finanza e servizi bancari")
+        self.assertEqual(scraper.normalizza_dipartimento("Engineering / IT"), "Ingegneria e IT")
+        self.assertEqual(scraper.normalizza_seniority("Mid-level"), "Mid")
+        self.assertEqual(scraper.normalizza_contratto("Permanent"), "Tempo indeterminato")
+        self.assertEqual(scraper.normalizza_orario("Part-time"), "Part-time")
+
+    def test_data_iso(self):
+        self.assertEqual(scraper.normalizza_data("2026-12-30T09:30:00+00:00"), "2026-12-30")
+        self.assertEqual(scraper.normalizza_data("30/12/2026"), "2026-12-30")
+        self.assertEqual(scraper.normalizza_data("non disponibile"), "")
+
+
+class TestRetribuzione(unittest.TestCase):
+    def test_importi_europei(self):
+        self.assertEqual(scraper.converti_importo("25.000"), 25000)
+        self.assertEqual(scraper.converti_importo("25,000"), 25000)
+        self.assertEqual(scraper.converti_importo("42.500,50"), 42500)
+
+    def test_range_ral_con_valuta(self):
+        self.assertEqual(scraper.estrai_ral_regex("RAL: 25.000 € – 37.000 €"), (25000, 37000))
+
+    def test_ral_singola_e_mensile(self):
+        self.assertEqual(scraper.estrai_ral_regex("RAL annuale: 42.000 €"), (42000, None))
+        self.assertEqual(scraper.estrai_ral_regex("3.000 € al mese per 13 mensilità"), (39000, None))
+
+    def test_fascia_intervallo_su_punto_medio(self):
+        self.assertEqual(scraper.calcola_fascia_ral(25000, 37000), "25.000 - 35.000 €")
+        self.assertEqual(scraper.calcola_fascia_ral(54100, None), "45.000 - 60.000 €")
+
+    def test_validazione_importo(self):
+        self.assertEqual(scraper.valida_importo_ral(42000), 42000)
+        self.assertIsNone(scraper.valida_importo_ral(800))
+        self.assertIsNone(scraper.valida_importo_ral("non noto"))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
