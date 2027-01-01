@@ -45,6 +45,7 @@ WORKDAY_JOB_CACHE = {}
 GREENHOUSE_JOB_CACHE = {}
 ORACLE_JOB_CACHE = {}
 SMARTRECRUITERS_JOB_CACHE = {}
+PHENOM_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -1319,6 +1320,325 @@ def recupera_dati_annuncio_greenhouse(url):
     return testo
 
 
+def estrai_config_phenom(html, base_url):
+    """Legge la configurazione pubblica del widget Phenom dal career site."""
+    if not html:
+        return None
+    ref_match = re.search(
+        r'(?:"refNum"\\s*:\\s*"([^"]+)"|CareerConnectResources/(?:pp/)?([A-Z0-9]+)/[a-z]{2}_[a-z]{2}/desktop/assets/scripts)',
+        html,
+        re.I,
+    )
+    if not ref_match:
+        return None
+    ref_num = ref_match.group(1) or ref_match.group(2)
+    locale_match = re.search(r'"locale"\\s*:\\s*"([a-z]{2}_[a-z]{2})"', html, re.I)
+    country_match = re.search(r'"country"\\s*:\\s*"([a-z]{2})"', html, re.I)
+    site_match = re.search(r'"siteType"\\s*:\\s*"([^"]+)"', html, re.I)
+    widget_match = re.search(r'"widgetApiEndpoint"\\s*:\\s*"([^"]+)"', html, re.I)
+    token_match = re.search(
+        r'(?:csrfToken|csrf-token)["\\']?\\s*[:=]\\s*["\\']([^"\\']+)',
+        html,
+        re.I,
+    )
+    parsed = urlparse(base_url)
+    endpoint = widget_match.group(1) if widget_match else urljoin(
+        f"{parsed.scheme}://{parsed.netloc}/", "widgets"
+    )
+    token = token_match.group(1) if token_match else ""
+    if not token:
+        for cookie in SESSION.cookies:
+            if "csrf" in cookie.name.lower():
+                token = cookie.value
+                break
+    return {
+        "refNum": ref_num,
+        "locale": locale_match.group(1).lower() if locale_match else "en_us",
+        "country": country_match.group(1).lower() if country_match else "",
+        "siteType": site_match.group(1) if site_match else "external",
+        "endpoint": endpoint,
+        "token": token,
+        "base_url": base_url,
+        "host": parsed.netloc.lower(),
+    }
+
+
+def _phenom_trova_jobs(payload):
+    """Individua l'array jobs nelle diverse varianti della risposta widget."""
+    if isinstance(payload, dict):
+        for chiave in ("jobs", "jobResults", "results"):
+            valore = payload.get(chiave)
+            if isinstance(valore, list):
+                return valore
+        for valore in payload.values():
+            trovati = _phenom_trova_jobs(valore)
+            if trovati:
+                return trovati
+    elif isinstance(payload, list):
+        for valore in payload:
+            trovati = _phenom_trova_jobs(valore)
+            if trovati:
+                return trovati
+    return []
+
+
+def _phenom_slug(titolo):
+    testo = unicodedata.normalize("NFKD", str(titolo or ""))
+    testo = "".join(c for c in testo if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", "-", testo.lower()).strip("-")
+
+
+def scopri_link_offerte_phenom(base_url, html):
+    """
+    Legge il widget pubblico Phenom (/widgets) usato dai career site.
+    Il refNum viene ricavato dalla configurazione pubblica incorporata
+    nella pagina; non servono credenziali API.
+    """
+    config = estrai_config_phenom(html, base_url)
+    if not config:
+        return []
+
+    risultati = []
+    offset = 0
+    size = 100
+    try:
+        while len(risultati) < MAX_CANDIDATI_PER_AZIENDA:
+            payload = {
+                "lang": config["locale"],
+                "deviceType": "desktop",
+                "country": config["country"],
+                "locale": config["locale"],
+                "pageName": "search-results",
+                "ddoKey": "refineSearch",
+                "from": offset,
+                "size": size,
+                "jobs": True,
+                "counts": True,
+                "siteType": config["siteType"],
+                "keywords": "",
+                "global": True,
+                "selected_fields": {},
+                "sort": {"order": "desc", "field": "dateCreated"},
+                "refNum": config["refNum"],
+            }
+            headers = {
+                "Accept": "application/json, text/plain, */*",
+                "Content-Type": "application/json",
+                "Referer": base_url,
+                "Origin": f"{urlparse(base_url).scheme}://{urlparse(base_url).netloc}",
+                "X-Requested-With": "XMLHttpRequest",
+            }
+            if config["token"]:
+                headers["x-csrf-token"] = config["token"]
+            response = SESSION.post(
+                config["endpoint"],
+                json=payload,
+                headers=headers,
+                timeout=TIMEOUT,
+            )
+            response.raise_for_status()
+            dati = response.json()
+            jobs = _phenom_trova_jobs(dati)
+            if not jobs:
+                log.warning(
+                    "Phenom widget senza annunci: refNum=%s, chiavi=%s",
+                    config["refNum"],
+                    list(dati.keys()) if isinstance(dati, dict) else type(dati).__name__,
+                )
+                break
+
+            for job in jobs:
+                job_id = str(
+                    job.get("jobSeqNo")
+                    or job.get("jobId")
+                    or job.get("reqId")
+                    or job.get("referenceId")
+                    or job.get("id")
+                    or ""
+                ).strip()
+                titolo = (
+                    job.get("title")
+                    or job.get("jobTitle")
+                    or job.get("name")
+                    or ""
+                )
+                raw_url = (
+                    job.get("jobUrl")
+                    or job.get("detailUrl")
+                    or job.get("jobLink")
+                    or job.get("url")
+                    or ""
+                )
+                if raw_url:
+                    job_url = pulisci_url(urljoin(base_url, str(raw_url)))
+                elif job_id and "jobs-it.pwc.com" in config["host"]:
+                    job_url = pulisci_url(
+                        urljoin(
+                            base_url,
+                            f'job/{job_id}/{_phenom_slug(titolo)}',
+                        )
+                    )
+                elif job_id and "nttdata.com" in config["host"]:
+                    job_url = pulisci_url(
+                        urljoin(
+                            base_url,
+                            f'/jobs/{job_id}-{_phenom_slug(titolo)}',
+                        )
+                    )
+                else:
+                    continue
+
+                if not is_job_detail_url(job_url):
+                    continue
+                PHENOM_JOB_CACHE[job_url] = {
+                    "config": config,
+                    "job": job,
+                }
+                if job_url not in risultati:
+                    risultati.append(job_url)
+                if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                    break
+
+            offset += len(jobs)
+            totale = 0
+            if isinstance(dati, dict):
+                for nodo in (dati.get("refineSearch"), dati.get("data"), dati):
+                    if isinstance(nodo, dict):
+                        contenuto = nodo.get("data") if isinstance(nodo.get("data"), dict) else nodo
+                        totale = contenuto.get("totalHits") or contenuto.get("total") or contenuto.get("totalResults") or totale
+            if len(jobs) < size or (totale and offset >= int(totale)):
+                break
+
+        if risultati:
+            log.info(
+                "Phenom API %s: %s annunci individuati",
+                config["refNum"],
+                len(risultati),
+            )
+        return risultati[:MAX_CANDIDATI_PER_AZIENDA]
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        log.warning("Phenom widget non disponibile per %s: %s", config["refNum"], exc)
+        return []
+
+
+def recupera_dati_annuncio_phenom(url):
+    """Recupera descrizione e metadati completi da Phenom jobDetail."""
+    cached = PHENOM_JOB_CACHE.get(pulisci_url(url))
+    if not cached:
+        return ""
+    config = cached["config"]
+    job = cached["job"]
+
+    def estrai_testo(record):
+        if not isinstance(record, dict):
+            return ""
+        titolo = record.get("title") or record.get("jobTitle") or record.get("name") or ""
+        localita = (
+            record.get("location")
+            or record.get("city")
+            or record.get("multiLocation")
+            or record.get("address")
+            or ""
+        )
+        if isinstance(localita, list):
+            localita = ", ".join(
+                str(x.get("city") or x.get("name") or x) if isinstance(x, dict) else str(x)
+                for x in localita
+            )
+        elif isinstance(localita, dict):
+            localita = ", ".join(
+                str(localita.get(k)) for k in ("city", "state", "country")
+                if localita.get(k)
+            )
+        descrizione = (
+            record.get("description")
+            or record.get("jobDescription")
+            or record.get("descriptionTeaser")
+            or record.get("descriptionText")
+            or ""
+        )
+        if descrizione:
+            descrizione = BeautifulSoup(str(descrizione), "html.parser").get_text(" ", strip=True)
+        campi = {
+            "Titolo": titolo,
+            "Località": localita,
+            "Paese": record.get("country") or "",
+            "Dipartimento": record.get("category") or record.get("department") or "",
+            "Tipo impiego": record.get("employmentType") or record.get("type") or "",
+            "Data pubblicazione": record.get("postedDate") or record.get("dateCreated") or "",
+            "Descrizione": descrizione,
+            "ID annuncio": record.get("jobId") or record.get("jobSeqNo") or record.get("reqId") or "",
+        }
+        return "\\n".join(f"{k}: {v}" for k, v in campi.items() if v not in (None, ""))
+
+    testo = estrai_testo(job)
+    job_seq = (
+        job.get("jobSeqNo")
+        or job.get("jobId")
+        or job.get("reqId")
+        or job.get("referenceId")
+        or ""
+    )
+    if len(testo) < 180 and job_seq:
+        payload = {
+            "lang": config["locale"],
+            "deviceType": "desktop",
+            "country": config["country"],
+            "locale": config["locale"],
+            "pageName": "job",
+            "ddoKey": "jobDetail",
+            "jobSeqNo": str(job_seq),
+            "siteType": config["siteType"],
+            "refNum": config["refNum"],
+        }
+        headers = {
+            "Accept": "application/json, text/plain, */*",
+            "Content-Type": "application/json",
+            "Referer": url,
+            "Origin": f"{urlparse(url).scheme}://{urlparse(url).netloc}",
+            "X-Requested-With": "XMLHttpRequest",
+        }
+        if config["token"]:
+            headers["x-csrf-token"] = config["token"]
+        try:
+            response = SESSION.post(
+                config["endpoint"],
+                json=payload,
+                headers=headers,
+                timeout=TIMEOUT,
+            )
+            response.raise_for_status()
+            dettaglio = response.json()
+            # Cerca il primo oggetto che contiene titolo o descrizione.
+            candidati = []
+            def visita(nodo):
+                if isinstance(nodo, dict):
+                    if any(k in nodo for k in ("title", "jobTitle", "description", "jobDescription")):
+                        candidati.append(nodo)
+                    for valore in nodo.values():
+                        visita(valore)
+                elif isinstance(nodo, list):
+                    for valore in nodo:
+                        visita(valore)
+            visita(dettaglio)
+            if candidati:
+                migliore = max(candidati, key=lambda x: len(str(x.get("description") or x.get("jobDescription") or "")))
+                testo_dettaglio = estrai_testo(migliore)
+                if len(testo_dettaglio) > len(testo):
+                    testo = testo_dettaglio
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            log.warning("Phenom jobDetail non disponibile per %s: %s", url, exc)
+
+    if len(testo) >= 60:
+        log.info(
+            "Phenom metadata recuperati | titolo=%s | testo=%s caratteri",
+            job.get("title") or job.get("jobTitle") or "",
+            len(testo),
+        )
+        return testo
+    return ""
+
+
 def scopri_link_offerte_sitemap(base_url):
     """
     Fallback per career site che espongono le offerte solo via sitemap.
@@ -1441,6 +1761,12 @@ def scopri_link_offerte(base_url, html):
 
     if not html:
         return []
+
+    # PwC, NTT DATA e altri career site usano il widget pubblico Phenom.
+    if "CareerConnectResources/" in html and "refNum" in html:
+        link_phenom = scopri_link_offerte_phenom(base_url, html)
+        if link_phenom:
+            return link_phenom
 
     # Alcuni SuccessFactors caricano gli annunci via JavaScript:
     # in questi casi la sitemap contiene i link individuali reali.
@@ -2638,6 +2964,9 @@ def main():
             elif is_oracle_url(url) and "/job/" in urlparse(url).path.lower():
                 html = None
                 testo = recupera_dati_annuncio_oracle(url)
+            elif pulisci_url(url) in PHENOM_JOB_CACHE:
+                html = None
+                testo = recupera_dati_annuncio_phenom(url)
             elif "careers.datadoghq.com" in host_annuncio and "/detail/" in urlparse(url).path.lower():
                 html = None
                 testo = recupera_dati_annuncio_greenhouse(url)
