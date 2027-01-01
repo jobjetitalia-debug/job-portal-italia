@@ -977,6 +977,10 @@ def is_job_detail_url(url):
     }
     if segmenti[-1] in pagine_informative:
         return False
+    # Le pagine JobOpenings* di Enel sono elenchi/filtri per area,
+    # non annunci individuali; gli annunci hanno invece /JobDetail/{id}.
+    if any(segmento.startswith("jobopenings") for segmento in segmenti):
+        return False
 
     contenitori = {
         "jobs", "job", "careers", "career", "positions", "position",
@@ -1074,7 +1078,7 @@ def recupera_dati_annuncio_greenhouse(url):
         "Data aggiornamento: " + str(job.get("updated_at") or ""),
         "Descrizione: " + descrizione,
     ]
-    testo = "\\n".join(riga for riga in righe if not riga.endswith(": "))
+    testo = "\n".join(riga for riga in righe if not riga.endswith(": "))
     if len(testo) < 80:
         log.warning("Greenhouse: contenuto insufficiente per %s", url)
         return ""
