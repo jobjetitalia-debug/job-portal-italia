@@ -1,0 +1,106 @@
+
+name: JobJet Italia - Test Scraper 3 Aziende
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-scraper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Controlla sintassi Python
+        run: python -m py_compile scraper.py
+
+      - name: Seleziona 3 aziende attive
+        run: |
+          python - <<'PY'
+          import csv
+
+          percorso = "aziende_target.csv"
+
+          with open(percorso, encoding="utf-8-sig", newline="") as f:
+              reader = csv.DictReader(f)
+              intestazioni = reader.fieldnames
+
+              if not intestazioni:
+                  raise SystemExit("CSV senza intestazioni")
+
+              aziende = []
+
+              for riga in reader:
+                  stato = (riga.get("attiva") or "SI").strip().upper()
+
+                  if stato not in ("NO", "FALSE", "0"):
+                      aziende.append(riga)
+
+                  if len(aziende) == 3:
+                      break
+
+          if not aziende:
+              raise SystemExit("Nessuna azienda attiva trovata")
+
+          with open(percorso, "w", encoding="utf-8-sig", newline="") as f:
+              writer = csv.DictWriter(f, fieldnames=intestazioni)
+              writer.writeheader()
+              writer.writerows(aziende)
+
+          print("Aziende selezionate:", len(aziende))
+
+          for azienda in aziende:
+              print("-", azienda.get("azienda", "Nome non disponibile"))
+          PY
+
+      - name: Esegui test scraper
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          MAX_OFFERTE_PER_AZIENDA: "5"
+          HTTP_TIMEOUT: "20"
+          PAUSA_RICHIESTE: "0.5"
+        run: python scraper.py
+
+      - name: Controlla CSV prodotto
+        if: always()
+        run: |
+          if [ -f data/offerte_classificate.csv ]; then
+            echo "CSV trovato."
+            python - <<'PY'
+          import csv
+
+          with open("data/offerte_classificate.csv", encoding="utf-8-sig", newline="") as f:
+              righe = list(csv.DictReader(f))
+
+          print("Offerte valide trovate:", len(righe))
+          PY
+          else
+            echo "CSV non prodotto."
+          fi
+
+      - name: Carica risultati e log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: risultati-test-scraper
+          path: |
+            data/offerte_classificate.csv
+            data/scraper.log
+          if-no-files-found: warn
+          retention-days: 7
