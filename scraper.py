@@ -222,8 +222,12 @@ PAESI_CANONICI = {
     "north macedonia": "Macedonia del Nord", "malta": "Malta", "cyprus": "Cipro",
     "albania": "Albania", "andorra": "Andorra", "monaco": "Monaco",
     "san marino": "San Marino", "liechtenstein": "Liechtenstein", "kosovo": "Kosovo",
-    "moldova": "Moldavia", "belarus": "Bielorussia", "russia": "Russia",
-    "turkey": "Turchia", "georgia": "Georgia", "vatican city": "Città del Vaticano",
+    "moldova": "Moldavia", "moldavia": "Moldavia", "belarus": "Bielorussia",
+    "bielorussia": "Bielorussia", "russia": "Russia", "bosnia": "Bosnia ed Erzegovina",
+    "bosnia ed erzegovina": "Bosnia ed Erzegovina",
+    "bosnia and herzegovina": "Bosnia ed Erzegovina",
+    "turkey": "Turchia", "georgia": "Georgia", "vaticano": "Città del Vaticano",
+    "vatican city": "Città del Vaticano", "citta del vaticano": "Città del Vaticano",
 }
 CITTA_CANONICHE = {
     "milan": "Milano", "milano": "Milano", "rome": "Roma", "roma": "Roma",
@@ -257,7 +261,8 @@ def normalizza_paese_output(paese):
 def normalizza_citta(citta):
     valore = normalizza_testo(citta)
     chiave = unicodedata.normalize("NFKC", valore).casefold()
-    return CITTA_CANONICHE.get(chiave, valore)
+    chiave_principale = chiave.split(",", 1)[0].strip()
+    return CITTA_CANONICHE.get(chiave_principale, valore)
 def normalizza_industry(industry):
     valore = normalizza_testo(industry)
     return INDUSTRY_CANONICHE.get(valore.casefold(), valore or "Altro / Non specificato")
