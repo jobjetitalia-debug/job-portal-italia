@@ -1326,8 +1326,19 @@ def chiama_gemini(client, prompt, tentativi=4):
                     f"Errore Gemini non recuperabile: {exc}"
                 ) from exc
 
-            # Una quota giornaliera esaurita non si risolve con retry:
-            # riprovare può solo sprecare tempo e generare altre richieste.
+            # Un 429 sulla chiave principale può essere un limite per minuto
+            # o giornaliero: prova subito il progetto/account di riserva.
+            if (
+                "429" in messaggio
+                and CLIENT_GEMINI_RISERVA is not None
+                and client is not CLIENT_GEMINI_RISERVA
+            ):
+                log.warning("Limite Gemini sulla chiave principale: passo alla chiave di riserva.")
+                CLIENT_GEMINI_ATTIVO = CLIENT_GEMINI_RISERVA
+                client = CLIENT_GEMINI_ATTIVO
+                continue
+
+            # Una quota giornaliera esaurita sulla chiave di riserva non si risolve con retry.
             quota_giornaliera_esaurita = (
                 "429" in messaggio
                 and any(
