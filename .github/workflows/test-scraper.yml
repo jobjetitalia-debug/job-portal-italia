@@ -2,6 +2,17 @@ name: Test controllato scraper JobJet
 
 on:
   workflow_dispatch:
+    inputs:
+      aziende:
+        description: "Aziende da testare, separate da virgola (vuoto = campione standard)"
+        required: false
+        default: ""
+        type: string
+      verifica_seconda_scansione:
+        description: "Esegui una seconda scansione per verificare il riuso della cache"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -51,10 +62,13 @@ jobs:
             echo "Chiave Gemini di riserva presente."
           fi
 
-      - name: Prepara test limitato a sette aziende
+      - name: Prepara aziende selezionate per il test
+        env:
+          AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
           python - <<'PY'
           import csv
+          import os
           from pathlib import Path
 
           Path("data/offerte_classificate.csv").unlink(missing_ok=True)
@@ -75,8 +89,17 @@ jobs:
           if mancanti:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
 
+          richieste = (os.getenv("AZIENDE_TEST") or "").strip()
+          nomi = (
+              [nome.strip() for nome in richieste.split(",") if nome.strip()]
+              if richieste
+              else ["Satispay", "Revolut", "SAP Italia", "Bending Spoons", "Zalando", "Klarna", "Airbus"]
+          )
+          if len({nome.casefold() for nome in nomi}) != len(nomi):
+              raise SystemExit("Elenco aziende duplicato: indicare ogni azienda una sola volta.")
+
           selezionate = []
-          for nome in ("Satispay", "Revolut", "SAP Italia", "Bending Spoons", "Zalando", "Klarna", "Airbus"):
+          for nome in nomi:
               trovata = next(
                   (r for r in righe
                    if (r.get("azienda") or "").strip().casefold() == nome.casefold()),
@@ -113,11 +136,55 @@ jobs:
           ALLOW_EMPTY_RESULTS: "true"
         run: python scraper.py
 
+      - name: Verifica riuso cache con una seconda scansione
+        if: success() && inputs.verifica_seconda_scansione
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
+          MAX_OFFERTE_PER_AZIENDA: "5"
+          HTTP_TIMEOUT: "20"
+          PAUSA_RICHIESTE: "0.5"
+          ALLOW_EMPTY_RESULTS: "true"
+        run: |
+          cp data/scraper.log /tmp/scraper-prima-scansione.log
+          : > data/scraper.log
+          python scraper.py
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          def metriche(percorso):
+              testo = Path(percorso).read_text(encoding="utf-8", errors="replace")
+              def valore(etichetta):
+                  match = re.findall(etichetta + r":\\s*(\\d+)", testo)
+                  if not match:
+                      raise SystemExit("Metrica assente nel log: " + etichetta)
+                  return int(match[-1])
+              return (
+                  valore("Classificazioni Gemini eseguite"),
+                  valore("Classificazioni riutilizzate dalla cache"),
+              )
+
+          gemini_prima, cache_prima = metriche("/tmp/scraper-prima-scansione.log")
+          gemini_seconda, cache_seconda = metriche("data/scraper.log")
+          print(f"Prima scansione: Gemini={gemini_prima}, cache={cache_prima}")
+          print(f"Seconda scansione: Gemini={gemini_seconda}, cache={cache_seconda}")
+          if cache_seconda == 0:
+              raise SystemExit("ERRORE: la seconda scansione non ha riutilizzato alcuna classificazione.")
+          if gemini_seconda > gemini_prima:
+              raise SystemExit("ERRORE: la seconda scansione ha effettuato più chiamate Gemini della prima.")
+          PY
+
       - name: Verifica qualità dei risultati
         if: always()
+        env:
+          AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
           python - <<'PY'
           import csv
+          import os
           from datetime import date
           from pathlib import Path
           import scraper
@@ -141,14 +208,30 @@ jobs:
           mancanti = attese - colonne
           if mancanti:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
-          if len(rows) < 7:
-              raise SystemExit("Copertura campione insufficiente: solo %s offerte valide." % len(rows))
           aziende_presenti = {r["azienda"] for r in rows}
-          if len(aziende_presenti) < 6:
-              raise SystemExit(
-                  "Copertura aziende insufficiente: %s su 7. Presenti: %s"
-                  % (len(aziende_presenti), ", ".join(sorted(aziende_presenti)))
-              )
+          aziende_richieste = {
+              nome.strip().casefold()
+              for nome in (os.getenv("AZIENDE_TEST") or "").split(",")
+              if nome.strip()
+          }
+          if aziende_richieste:
+              presenti_normalizzate = {nome.casefold() for nome in aziende_presenti}
+              mancanti_aziende = aziende_richieste - presenti_normalizzate
+              if mancanti_aziende:
+                  raise SystemExit(
+                      "Aziende senza offerte valide nel campione: "
+                      + ", ".join(sorted(mancanti_aziende))
+                  )
+              minimo_offerte = len(aziende_richieste)
+          else:
+              minimo_offerte = 7
+              if len(aziende_presenti) < 6:
+                  raise SystemExit(
+                      "Copertura aziende insufficiente: %s su 7. Presenti: %s"
+                      % (len(aziende_presenti), ", ".join(sorted(aziende_presenti)))
+                  )
+          if len(rows) < minimo_offerte:
+              raise SystemExit("Copertura campione insufficiente: solo %s offerte valide (minimo %s)." % (len(rows), minimo_offerte))
 
           ids, urls = set(), set()
           for n, row in enumerate(rows, 1):
