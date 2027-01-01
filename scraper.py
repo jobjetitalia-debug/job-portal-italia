@@ -196,7 +196,119 @@ def paese_europeo(paese):
     if not paese:
         return False
 
+
     return paese in PAESI_EUROPEI
+
+
+PAESI_CANONICI = {
+    "italy": "Italia", "italia": "Italia", "germany": "Germania", "germania": "Germania",
+    "spain": "Spagna", "spagna": "Spagna", "france": "Francia", "francia": "Francia",
+    "luxembourg": "Lussemburgo", "lussemburgo": "Lussemburgo",
+    "netherlands": "Paesi Bassi", "paesi bassi": "Paesi Bassi", "holland": "Paesi Bassi",
+    "united kingdom": "Regno Unito", "uk": "Regno Unito", "great britain": "Regno Unito",
+    "switzerland": "Svizzera", "svizzera": "Svizzera", "sweden": "Svezia", "svezia": "Svezia",
+    "denmark": "Danimarca", "danimarca": "Danimarca", "ireland": "Irlanda", "irlanda": "Irlanda",
+    "portugal": "Portogallo", "portogallo": "Portogallo", "belgium": "Belgio", "belgio": "Belgio",
+    "austria": "Austria", "poland": "Polonia", "polonia": "Polonia", "romania": "Romania",
+    "norway": "Norvegia", "norvegia": "Norvegia", "finland": "Finlandia", "finlandia": "Finlandia",
+    "czechia": "Repubblica Ceca", "czech republic": "Repubblica Ceca",
+    "slovakia": "Slovacchia", "slovacchia": "Slovacchia", "croatia": "Croazia", "croazia": "Croazia",
+    "greece": "Grecia", "grecia": "Grecia", "hungary": "Ungheria", "ungheria": "Ungheria",
+    "iceland": "Islanda", "islanda": "Islanda", "estonia": "Estonia", "latvia": "Lettonia",
+    "lithuania": "Lituania", "bulgaria": "Bulgaria", "slovenia": "Slovenia",
+    "ukraine": "Ucraina", "ucraina": "Ucraina", "serbia": "Serbia",
+    "bosnia and herzegovina": "Bosnia ed Erzegovina", "montenegro": "Montenegro",
+    "north macedonia": "Macedonia del Nord", "malta": "Malta", "cyprus": "Cipro",
+    "albania": "Albania", "andorra": "Andorra", "monaco": "Monaco",
+    "san marino": "San Marino", "liechtenstein": "Liechtenstein", "kosovo": "Kosovo",
+    "moldova": "Moldavia", "belarus": "Bielorussia", "russia": "Russia",
+    "turkey": "Turchia", "georgia": "Georgia", "vatican city": "Città del Vaticano",
+}
+CITTA_CANONICHE = {
+    "milan": "Milano", "milano": "Milano", "rome": "Roma", "roma": "Roma",
+    "turin": "Torino", "naples": "Napoli", "florence": "Firenze", "venice": "Venezia",
+    "genoa": "Genova", "berlin": "Berlino", "munich": "Monaco di Baviera",
+    "münchen": "Monaco di Baviera", "paris": "Parigi", "london": "Londra",
+    "barcelona": "Barcellona", "amsterdam": "Amsterdam", "brussels": "Bruxelles",
+    "zurich": "Zurigo", "geneva": "Ginevra", "lisbon": "Lisbona", "dublin": "Dublino",
+    "luxembourg": "Lussemburgo", "stockholm": "Stoccolma", "copenhagen": "Copenaghen",
+    "vienna": "Vienna", "prague": "Praga", "warsaw": "Varsavia", "athens": "Atene",
+}
+INDUSTRY_CANONICHE = {
+    "energy & utilities": "Energia e servizi pubblici", "energia & utilities": "Energia e servizi pubblici",
+    "finance & banking": "Finanza e servizi bancari", "tech & consulenza": "Tecnologia e consulenza",
+    "fashion & luxury": "Moda e lusso", "moda & luxury": "Moda e lusso",
+    "pharma & healthcare": "Farmaceutico e salute", "farmaceutico & healthcare": "Farmaceutico e salute",
+    "aerospace & defense": "Aerospazio e difesa", "aerospazio & difesa": "Aerospazio e difesa",
+    "food & beverage": "Alimentare e bevande", "retail & gdo": "Retail e grande distribuzione",
+    "manufacturing & industry": "Manifatturiero e industria",
+}
+DIPARTIMENTI_CANONICI = {
+    "engineering / it": "Ingegneria e IT", "engineering": "Ingegneria e IT",
+    "data & ai": "Dati e intelligenza artificiale", "product": "Prodotto",
+    "design / ux": "Design e UX", "sales & business dev": "Vendite e sviluppo commerciale",
+    "marketing": "Marketing", "finance & accounting": "Finanza e contabilità",
+    "legal & compliance": "Legale e compliance", "operations & hr": "Operations e risorse umane",
+    "customer support": "Assistenza clienti", "supply chain & procurement": "Acquisti e supply chain",
+}
+def normalizza_paese_output(paese):
+    return PAESI_CANONICI.get(normalizza_paese(paese), (paese or "").strip())
+def normalizza_citta(citta):
+    valore = normalizza_testo(citta)
+    chiave = unicodedata.normalize("NFKC", valore).casefold()
+    return CITTA_CANONICHE.get(chiave, valore)
+def normalizza_industry(industry):
+    valore = normalizza_testo(industry)
+    return INDUSTRY_CANONICHE.get(valore.casefold(), valore or "Altro / Non specificato")
+def normalizza_dipartimento(dipartimento):
+    valore = normalizza_testo(dipartimento)
+    return DIPARTIMENTI_CANONICI.get(valore.casefold(), valore or "Altro / Non specificato")
+def normalizza_modalita(modalita):
+    chiave = normalizza_testo(modalita).casefold().replace("-", " ")
+    alias = {"remote": "Da remoto", "remoto": "Da remoto", "fully remote": "Da remoto",
+             "hybrid": "Ibrido", "ibrido": "Ibrido", "on site": "In sede",
+             "onsite": "In sede", "in office": "In sede", "in sede": "In sede"}
+    return alias.get(chiave, "Non specificata")
+def normalizza_seniority(seniority):
+    valore = normalizza_testo(seniority)
+    chiave = valore.casefold().replace("-", " ").replace("_", " ")
+    alias = {"entry level": "Entry level", "graduate": "Graduate", "intern": "Internship",
+             "internship": "Internship", "stage": "Stage", "junior": "Junior", "mid": "Mid",
+             "mid level": "Mid", "intermediate": "Mid", "senior": "Senior", "lead": "Lead",
+             "manager": "Manager", "director": "Director", "executive": "Executive"}
+    return alias.get(chiave, "Non specificato" if not valore else valore)
+def normalizza_contratto(contratto):
+    valore = normalizza_testo(contratto)
+    chiave = valore.casefold().replace("-", " ")
+    alias = {"permanent": "Tempo indeterminato", "permanent contract": "Tempo indeterminato",
+             "tempo indeterminato": "Tempo indeterminato", "fixed term": "Tempo determinato",
+             "temporary": "Tempo determinato", "tempo determinato": "Tempo determinato",
+             "internship": "Stage", "intern": "Stage", "stage": "Stage",
+             "apprenticeship": "Apprendistato", "apprendistato": "Apprendistato",
+             "freelance": "Freelance", "contractor": "Consulenza", "consulting": "Consulenza",
+             "p.iva": "P.IVA", "partita iva": "P.IVA"}
+    return alias.get(chiave, "Non specificato" if not valore else valore)
+def normalizza_orario(orario):
+    valore = normalizza_testo(orario)
+    chiave = valore.casefold().replace("-", " ")
+    alias = {"full time": "Tempo pieno", "fulltime": "Tempo pieno",
+             "part time": "Part-time", "parttime": "Part-time", "shift": "Su turni",
+             "shifts": "Su turni", "flexible": "Flessibile"}
+    return alias.get(chiave, "Non specificato" if not valore else valore)
+def normalizza_data(valore):
+    valore = normalizza_testo(valore)
+    if not valore:
+        return ""
+    try:
+        return datetime.fromisoformat(valore.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        pass
+    for formato in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(valore[:10], formato).date().isoformat()
+        except ValueError:
+            continue
+    return ""
 
 
 # ============================================================
