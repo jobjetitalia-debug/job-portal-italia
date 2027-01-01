@@ -112,6 +112,7 @@ jobs:
       - name: Smoke test SuccessFactors, Recruitee e board jobs senza Gemini
         run: |
           python - <<'PY'
+          import re
           import scraper
 
           boards = {
