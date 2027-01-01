@@ -1325,19 +1325,19 @@ def estrai_config_phenom(html, base_url):
     if not html:
         return None
     ref_match = re.search(
-        r'(?:"refNum"\\s*:\\s*"([^"]+)"|CareerConnectResources/(?:pp/)?([A-Z0-9]+)/[a-z]{2}_[a-z]{2}/desktop/assets/scripts)',
+        r'(?:"refNum"\s*:\s*"([^"]+)"|CareerConnectResources/(?:pp/)?([A-Z0-9]+)/[a-z]{2}_[a-z]{2}/desktop/assets/scripts)',
         html,
         re.I,
     )
     if not ref_match:
         return None
     ref_num = ref_match.group(1) or ref_match.group(2)
-    locale_match = re.search(r'"locale"\\s*:\\s*"([a-z]{2}_[a-z]{2})"', html, re.I)
-    country_match = re.search(r'"country"\\s*:\\s*"([a-z]{2})"', html, re.I)
-    site_match = re.search(r'"siteType"\\s*:\\s*"([^"]+)"', html, re.I)
-    widget_match = re.search(r'"widgetApiEndpoint"\\s*:\\s*"([^"]+)"', html, re.I)
+    locale_match = re.search(r'"locale"\s*:\s*"([a-z]{2}_[a-z]{2})"', html, re.I)
+    country_match = re.search(r'"country"\s*:\s*"([a-z]{2})"', html, re.I)
+    site_match = re.search(r'"siteType"\s*:\s*"([^"]+)"', html, re.I)
+    widget_match = re.search(r'"widgetApiEndpoint"\s*:\s*"([^"]+)"', html, re.I)
     token_match = re.search(
-        r'(?:csrfToken|csrf-token)["\\']?\\s*[:=]\\s*["\\']([^"\\']+)',
+        r"(?:csrfToken|csrf-token)['\\"]?\\s*[:=]\\s*['\\"]([^'\\"]+)",
         html,
         re.I,
     )
