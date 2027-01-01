@@ -150,6 +150,78 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_job_detail_url(urls[0]))
         scraper.SMARTRECRUITERS_JOB_CACHE.clear()
 
+    def test_phenom_widget_discovery_and_metadata(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "refineSearch": {
+                "data": {
+                    "totalHits": 1,
+                    "jobs": [{
+                        "jobSeqNo": "PWCAIT123",
+                        "jobId": "123WD",
+                        "title": "Analista dati",
+                        "city": "Milano",
+                        "country": "Italia",
+                        "employmentType": "Full time",
+                        "descriptionTeaser": "Descrizione dettagliata dell'annuncio " * 12,
+                        "jobUrl": "/it/it/job/123WD/analista-dati",
+                    }],
+                },
+            },
+        }
+        html = """
+        <script>
+        var phApp = phApp || {
+          "widgetApiEndpoint":"https://jobs-it.pwc.com/widgets",
+          "country":"it","locale":"it_it","refNum":"PWAPIUIT","siteType":"external"
+        };
+        </script>
+        <script src="https://cdn.phenompeople.com/CareerConnectResources/PWAPIUIT/it_it/desktop/assets/scripts/custom.js"></script>
+        """
+        board = "https://jobs-it.pwc.com/it/it/search-results"
+        with patch.object(scraper.SESSION, "post", return_value=response) as post:
+            urls = scraper.scopri_link_offerte_phenom(board, html)
+
+        self.assertEqual(
+            urls,
+            ["https://jobs-it.pwc.com/it/it/job/123WD/analista-dati"],
+        )
+        self.assertEqual(post.call_count, 1)
+        self.assertEqual(post.call_args.kwargs["json"]["refNum"], "PWAPIUIT")
+        testo = scraper.recupera_dati_annuncio_phenom(urls[0])
+        self.assertIn("Analista dati", testo)
+        self.assertIn("Milano", testo)
+        scraper.PHENOM_JOB_CACHE.clear()
+
+    def test_phenom_ntt_url_construction(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "refineSearch": {
+                "data": {
+                    "jobs": [{
+                        "jobSeqNo": "a1jsg000009gilpmaa",
+                        "title": "Data AI Consultant",
+                        "city": "Milano",
+                    }],
+                },
+            },
+        }
+        html = """
+        <script>var phApp = {"country":"it","locale":"it_it","refNum":"NTT1GLOBAL","siteType":"external"};</script>
+        <script src="https://cdn.phenompeople.com/CareerConnectResources/pp/NTT1GLOBAL/it_it/desktop/assets/scripts/custom.js"></script>
+        """
+        board = "https://it.nttdata.com/career/posizioni-aperte"
+        with patch.object(scraper.SESSION, "post", return_value=response):
+            urls = scraper.scopri_link_offerte_phenom(board, html)
+
+        self.assertEqual(
+            urls,
+            ["https://it.nttdata.com/jobs/a1jsg000009gilpmaa-data-ai-consultant"],
+        )
+        scraper.PHENOM_JOB_CACHE.clear()
+
     def test_sitemap_fallback_successfactors(self):
         response = Mock()
         response.status_code = 200
