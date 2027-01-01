@@ -2,6 +2,9 @@ name: Test controllato scraper JobJet
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
 
 permissions:
   contents: read
