@@ -3,7 +3,7 @@ AZ-001,Enel,Energia & Utilities,Italia,https://jobs.enel.com/it_IT/careers/JobOp
 AZ-002,Eni,Energia & Utilities,Italia,https://www.eni.com/it-IT/carriere.html,custom,SI
 AZ-003,A2A,Energia & Utilities,Italia,https://www.gruppoa2a.it/it/carriere/opportunita-lavoro-nostre-career-areas,custom,SI
 AZ-004,Hera Group,Energia & Utilities,Italia,https://www.gruppohera.it/gruppo/lavora-con-noi,custom,SI
-AZ-005,Iren,Energia & Utilities,Italia,https://gruppoiren.it/it/carriere.html,custom,SI
+AZ-005,Iren,Energia & Utilities,Italia,https://irenfutura.gruppoiren.it/irenlavoraconnoi/Default.aspx?tabid=201,custom,SI
 AZ-006,Terna,Energia & Utilities,Italia,https://www.terna.it/it/lavora-con-noi,custom,SI
 AZ-007,Snam,Energia & Utilities,Italia,https://snam.wd103.myworkdayjobs.com/en-US/Carriere,workday,SI
 AZ-008,Italgas,Energia & Utilities,Italia,https://carriere.italgas.it/search/?createNewAlert=false&locationsearch=&optionsFacetsDD_customfield1=&optionsFacetsDD_customfield2=&q=,successfactors,SI
@@ -11,7 +11,7 @@ AZ-009,Edison,Energia & Utilities,Italia,https://www.edison.it/it/lavora-con-noi
 AZ-010,Erg,Energia & Utilities,Italia,https://www.erg.eu/it/lavorare-in-erg/entra-nella-squadra,custom,SI
 AZ-011,Saras,Energia & Utilities,Italia,https://www.saras.it/it/lavora-con-noi,custom,SI
 AZ-012,Acea,Energia & Utilities,Italia,https://www.acea.it/opportunita-carriera,custom,SI
-AZ-013,Engie Italia,Energia & Utilities,Italia,https://www.engie.it/lavora-con-noi/,custom,SI
+AZ-013,Engie Italia,Energia & Utilities,Italia,https://jobs.engie.com/job?locale=it_IT,custom,SI
 AZ-014,TotalEnergies,Energia & Utilities,Francia,https://careers.totalenergies.com/en,custom,SI
 AZ-015,E.ON,Energia & Utilities,Germania,https://www.eon.com/en/about-us/careers.html,custom,SI
 AZ-016,RWE,Energia & Utilities,Germania,https://www.rwe.com/en/career/,custom,SI
@@ -49,12 +49,12 @@ AZ-047,Dedagroup,Tech & Consulenza,Italia,https://www.deda.com/careers,custom,SI
 AZ-048,Tinexta Infocert,Tech & Consulenza,Italia,https://www.infocert.it/lavora-con-noi/,custom,SI
 AZ-049,Accenture Italia,Tech & Consulenza,Italia,https://www.accenture.com/it-it/careers,workday,SI
 AZ-050,Deloitte Italia,Tech & Consulenza,Italia,https://www.deloitte.com/it/it/careers.html,custom,SI
-AZ-051,PwC Italia,Tech & Consulenza,Italia,https://jobs-it.pwc.com/it/it/,custom,SI
+AZ-051,PwC Italia,Tech & Consulenza,Italia,https://jobs-it.pwc.com/it/it/search-results,custom,SI
 AZ-052,EY Italia,Tech & Consulenza,Italia,https://www.ey.com/it_it/careers,custom,SI
 AZ-053,KPMG Italia,Tech & Consulenza,Italia,https://kpmg.com/it/it/home/carriere.html,custom,SI
 AZ-054,Capgemini Italia,Tech & Consulenza,Italia,https://www.capgemini.com/it-it/carriere/,custom,SI
 AZ-055,Sopra Steria,Tech & Consulenza,Francia,https://www.soprasteria.com/careers,custom,SI
-AZ-056,NTT DATA Italia,Tech & Consulenza,Italia,https://it.nttdata.com/careers,custom,SI
+AZ-056,NTT DATA Italia,Tech & Consulenza,Italia,https://it.nttdata.com/career/posizioni-aperte,custom,SI
 AZ-057,IBM Italia,Tech & Consulenza,Italia,https://www.ibm.com/it-it/careers,custom,SI
 AZ-058,Microsoft Italia,Tech & Consulenza,Italia,https://careers.microsoft.com/,custom,SI
 AZ-059,SAP Italia,Tech & Consulenza,Italia,https://jobs.sap.com/en/jobs/,custom,SI
@@ -125,7 +125,7 @@ AZ-123,Volkswagen Group,Automotive,Germania,https://jobs.volkswagen-group.com/se
 AZ-124,BMW Group,Automotive,Germania,https://www.bmwgroup.jobs/,custom,SI
 AZ-125,Mercedes-Benz Group,Automotive,Germania,https://group.mercedes-benz.com/careers/,custom,SI
 AZ-126,Continental,Automotive,Germania,https://jobs.continental.com/en/,custom,SI
-AZ-127,Ferrero,Food & Beverage,Italia,https://www.ferrerocareers.com/it/it/,custom,SI
+AZ-127,Ferrero,Food & Beverage,Italia,https://www.ferrerocareers.com/it/it/jobs,custom,SI
 AZ-128,Barilla,Food & Beverage,Italia,https://www.barillagroup.com/it/carriere/,custom,SI
 AZ-129,Lavazza,Food & Beverage,Italia,https://jobs.lavazza.com/content?locale=it_IT,custom,SI
 AZ-130,Campari Group,Food & Beverage,Italia,https://careers.camparigroup.com/job/,workday,SI
