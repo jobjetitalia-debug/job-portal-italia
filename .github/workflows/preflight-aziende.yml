@@ -1,0 +1,51 @@
+name: Preflight estrazione link - 200 aziende
+
+on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - "aziende_target.csv"
+      - "scraper.py"
+      - "preflight_aziende.py"
+      - ".github/workflows/preflight-aziende.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Analizza i link individuali di tutte le aziende
+        env:
+          PREFLIGHT_WORKERS: "12"
+          HTTP_TIMEOUT: "12"
+          PAUSA_RICHIESTE: "0.2"
+        run: python preflight_aziende.py
+
+      - name: Carica rapporto preflight
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-link-aziende
+          path: |
+            preflight_link_aziende.json
+            preflight_link_aziende.csv
+          if-no-files-found: warn
+          retention-days: 30
