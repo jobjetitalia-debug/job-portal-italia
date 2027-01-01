@@ -725,6 +725,16 @@ def scopri_link_offerte(base_url, html):
         return []
 
     link_deel = scopri_link_offerte_deel(base_url)
+    if not link_deel:
+        # Alcune aziende, come Klarna, ospitano il board su Deel ma
+        # lo collegano dalla pagina Careers aziendale.
+        soup_board = BeautifulSoup(html, "html.parser")
+        for anchor in soup_board.find_all("a", href=True):
+            target = urljoin(base_url, anchor["href"].strip())
+            if urlparse(target).netloc.lower() == "jobs.deel.com":
+                link_deel = scopri_link_offerte_deel(target)
+                if link_deel:
+                    break
     if link_deel:
         return link_deel
 
