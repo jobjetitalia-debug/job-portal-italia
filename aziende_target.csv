@@ -61,11 +61,11 @@ AZ-059,SAP Italia,Tech & Consulenza,Italia,https://jobs.sap.com/en/jobs/,custom,
 AZ-060,Oracle Italia,Tech & Consulenza,Italia,https://www.oracle.com/it/corporate/careers/,custom,SI
 AZ-061,Cisco Italia,Tech & Consulenza,Italia,https://jobs.cisco.com/,custom,SI
 AZ-062,Datadog,Tech & Consulenza,Stati Uniti,https://careers.datadoghq.com/,greenhouse,SI
-AZ-063,Snowflake,Tech & Consulenza,Stati Uniti,https://careers.snowflake.com/,workday,SI
+AZ-063,Snowflake,Tech & Consulenza,Stati Uniti,https://careers.snowflake.com/us/en/search-results,custom,SI
 AZ-064,Klarna,Finance & Banking,Svezia,https://jobs.deel.com/klarna,deel,SI
 AZ-065,Booking.com,Tech & Consulenza,Paesi Bassi,https://jobs.booking.com/,custom,SI
 AZ-066,Zalando,Retail & GDO,Germania,https://jobs.zalando.com/en/jobs,custom,SI
-AZ-067,EssilorLuxottica,Moda & Luxury,Italia,https://www.essilorluxottica.com/en/careers,workday,SI
+AZ-067,EssilorLuxottica,Moda & Luxury,Italia,https://careers.essilorluxottica.com/search/,successfactors,SI
 AZ-068,Prada Group,Moda & Luxury,Italia,https://jobs.1913group.com/prada.com?locale=en_US,custom,SI
 AZ-069,Moncler,Moda & Luxury,Italia,https://www.monclergroup.com/it/careers,custom,SI
 AZ-070,Brunello Cucinelli,Moda & Luxury,Italia,https://investor.brunellocucinelli.com/it/lavora-con-noi,custom,SI
@@ -86,7 +86,7 @@ AZ-084,Hugo Boss,Moda & Luxury,Germania,https://group.hugoboss.com/en/careers,cu
 AZ-085,Adidas,Moda & Luxury,Germania,https://careers.adidas-group.com/,custom,SI
 AZ-086,Puma,Moda & Luxury,Germania,https://about.puma.com/en/careers,custom,SI
 AZ-087,Burberry,Moda & Luxury,Regno Unito,https://careers.burberry.com/,workday,SI
-AZ-088,Pandora,Moda & Luxury,Danimarca,https://pandoragroup.com/careers,workday,SI
+AZ-088,Pandora,Moda & Luxury,Danimarca,https://careers.pandoragroup.com/it/jobs,successfactors,SI
 AZ-089,Chiesi Farmaceutici,Farmaceutico & Healthcare,Italia,https://careers.chiesi.com/search/,successfactors,SI
 AZ-090,Menarini,Farmaceutico & Healthcare,Italia,https://www.menarini.com/en-us/careers,custom,SI
 AZ-091,Recordati,Farmaceutico & Healthcare,Italia,https://careers.recordati.com/?locale=it_IT,custom,SI
@@ -118,7 +118,7 @@ AZ-116,Leonardo,Aerospazio & Difesa,Italia,https://www.leonardo.com/it/careers,c
 AZ-117,Avio,Aerospazio & Difesa,Italia,https://www.avio.com/it/lavora-con-noi,custom,SI
 AZ-118,Fincantieri,Aerospazio & Difesa,Italia,https://www.fincantieri.com/it/lavora-con-noi/,custom,SI
 AZ-119,Airbus,Aerospazio & Difesa,Francia,https://ag.wd3.myworkdayjobs.com/Airbus,workday,SI
-AZ-120,Thales,Aerospazio & Difesa,Francia,https://www.thalesgroup.com/en/careers,workday,SI
+AZ-120,Thales,Aerospazio & Difesa,Francia,https://thales.wd3.myworkdayjobs.com/Careers,workday,SI
 AZ-121,Safran,Aerospazio & Difesa,Francia,https://www.safran-group.com/careers,custom,SI
 AZ-122,Rheinmetall,Aerospazio & Difesa,Germania,https://www.rheinmetall.com/en/career/vacancies,custom,SI
 AZ-123,Volkswagen Group,Automotive,Germania,https://jobs.volkswagen-group.com/search/,successfactors,SI
@@ -133,10 +133,10 @@ AZ-131,Granarolo,Food & Beverage,Italia,https://www.granarologroup.it/lavora-con
 AZ-132,Cremonini,Food & Beverage,Italia,https://www.cremonini.com/lavora-con-noi,custom,SI
 AZ-133,Amadori,Food & Beverage,Italia,https://www.amadori.it/lavora-con-noi,custom,SI
 AZ-134,Loacker,Food & Beverage,Italia,https://www.loacker.com/it/lavora-con-noi,custom,SI
-AZ-135,Martini / Bacardi,Food & Beverage,Italia,https://www.bacardilimited.com/careers/,workday,SI
-AZ-136,Autogrill / Avolta,Food & Beverage,Svizzera,https://www.avoltaworld.com/en/careers,workday,SI
+AZ-135,Martini / Bacardi,Food & Beverage,Italia,https://bacardi.wd3.myworkdayjobs.com/Jobs_Bacardi,workday,SI
+AZ-136,Autogrill / Avolta,Food & Beverage,Svizzera,https://careers.avoltaworld.com/,custom,SI
 AZ-137,Nestle,Food & Beverage,Svizzera,https://www.nestle.com/jobs,custom,SI
-AZ-138,Danone,Food & Beverage,Francia,https://careers.danone.com/,workday,SI
+AZ-138,Danone,Food & Beverage,Francia,https://talent.careers.danone.com/jobs,custom,SI
 AZ-139,Pernod Ricard,Food & Beverage,Francia,https://www.pernod-ricard.com/en/careers,workday,SI
 AZ-140,Unilever,Food & Beverage,Regno Unito,https://careers.unilever.com/,workday,SI
 AZ-141,Mondelez International,Food & Beverage,Stati Uniti,https://www.mondelezinternational.com/careers/jobs/,custom,SI
@@ -191,7 +191,7 @@ AZ-189,DHL Group,Manufacturing & Industry,Germania,https://careers.dhl.com/,cust
 AZ-190,Maersk,Manufacturing & Industry,Danimarca,https://careers.maersk.com/,workday,SI
 AZ-191,Schneider Electric,Manufacturing & Industry,Francia,https://careers.se.com/italy,workday,SI
 AZ-192,Siemens,Manufacturing & Industry,Germania,https://jobs.siemens.com/,custom,SI
-AZ-193,ABB,Manufacturing & Industry,Svizzera,https://careers.abb/,workday,SI
+AZ-193,ABB,Manufacturing & Industry,Svizzera,https://abb.wd3.myworkdayjobs.com/external_career_page,workday,SI
 AZ-194,Bosch,Manufacturing & Industry,Germania,https://www.bosch.com/careers/,custom,SI
 AZ-195,Honeywell,Manufacturing & Industry,Stati Uniti,https://careers.honeywell.com/,workday,SI
 AZ-196,GE Vernova,Manufacturing & Industry,Stati Uniti,https://www.gevernova.com/careers,workday,SI
