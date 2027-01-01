@@ -1905,17 +1905,19 @@ def main():
             paese,
         )
 
-        html_base, testo_base = scarica_pagina(
-            url_careers
+        host_careers = urlparse(url_careers).netloc.lower()
+        board_ats_diretto = (
+            "jobs.deel.com" in host_careers
+            or is_workday_url(url_careers)
         )
-
-        if not html_base:
-            continue
-
-        link_offerte = scopri_link_offerte(
-            url_careers,
-            html_base,
-        )
+        if board_ats_diretto:
+            html_base = None
+            link_offerte = scopri_link_offerte(url_careers, None)
+        else:
+            html_base, _ = scarica_pagina(url_careers)
+            if not html_base:
+                continue
+            link_offerte = scopri_link_offerte(url_careers, html_base)
 
         if not link_offerte:
 
@@ -1968,7 +1970,12 @@ def main():
             else:
                 html, testo = scarica_pagina(url)
 
-            if not testo or len(testo) < 150:
+            soglia_testo = 60 if (
+                is_workday_url(url)
+                and WORKDAY_JOB_CACHE.get(pulisci_url(url))
+            ) else 150
+            if not testo or len(testo) < soglia_testo:
+                pagine_scartate += 1
                 log.warning(
                     "Annuncio ignorato: contenuto insufficiente (%s caratteri) | %s",
                     len(testo or ""),
