@@ -6,6 +6,7 @@ on:
       - ottimizzazione-gemini-quota
     paths:
       - ".github/workflows/test-scraper.yml"
+      - "aziende_target.csv"
   workflow_dispatch:
     inputs:
       aziende:
