@@ -103,6 +103,9 @@ jobs:
               "Pfizer": "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers",
               "Lilly": "https://lilly.wd115.myworkdayjobs.com/LLY",
               "Stellantis": "https://stellantis.wd3.myworkdayjobs.com/external_career_site_id01",
+              "Thales": "https://thales.wd3.myworkdayjobs.com/Careers",
+              "Bacardi": "https://bacardi.wd3.myworkdayjobs.com/Jobs_Bacardi",
+              "ABB": "https://abb.wd3.myworkdayjobs.com/external_career_page",
           }
           for azienda, board in altri_workday.items():
               urls = scraper.scopri_link_offerte_workday(board)
@@ -140,6 +143,10 @@ jobs:
               "Max Mara SmartRecruiters": "https://careers.smartrecruiters.com/MaxMaraFashionGroup/",
               "Intesa Sanpaolo SuccessFactors": "https://jobs.intesasanpaolo.com/search/",
               "Volkswagen SuccessFactors": "https://jobs.volkswagen-group.com/search/",
+              "EssilorLuxottica SuccessFactors": "https://careers.essilorluxottica.com/search/",
+              "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
+              "Danone": "https://talent.careers.danone.com/jobs",
+              "Snowflake": "https://careers.snowflake.com/us/en/search-results",
           }
           for azienda, board in boards.items():
               if "smartrecruiters.com" in board:
