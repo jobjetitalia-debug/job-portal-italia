@@ -55,6 +55,9 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertFalse(scraper.is_job_detail_url("https://jobs.zalando.com/en/our-culture/perks-and-benefits"))
         self.assertFalse(scraper.is_job_detail_url("https://careers.example.com/careers/benefits"))
         self.assertFalse(scraper.is_job_detail_url("https://careers.example.com/careers/interview-process"))
+        self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/en_US/careers/Home"))
+        self.assertFalse(scraper.is_job_detail_url("https://www.enel.com/careers/teams"))
+        self.assertTrue(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobDetail/24742?team=Commercial"))
         self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
         self.assertTrue(scraper.is_job_detail_url("https://bendingspoons.hire.trakstar.com/jobs/fk06jac"))
@@ -63,6 +66,31 @@ class TestNormalizzazione(unittest.TestCase):
     def test_rilevamento_board_workday(self):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
+
+    def test_greenhouse_datadog_api_e_metadata(self):
+        risposta = Mock()
+        risposta.json.return_value = {
+            "jobs": [{
+                "id": 12345,
+                "title": "Senior Software Engineer",
+                "location": {"name": "Paris, France"},
+                "departments": [{"name": "Engineering"}],
+                "offices": [{"name": "Paris"}],
+                "updated_at": "2027-01-01T10:00:00Z",
+                "content": "<p>Build reliable software systems and collaborate with teams.</p>",
+            }]
+        }
+        risposta.raise_for_status.return_value = None
+        with patch.object(scraper.SESSION, "get", return_value=risposta) as get:
+            urls = scraper.scopri_link_offerte_greenhouse("https://careers.datadoghq.com/")
+        self.assertEqual(len(urls), 1)
+        self.assertEqual(urls[0], "https://careers.datadoghq.com/detail/12345?gh_jid=12345")
+        self.assertIn("boards-api.greenhouse.io", get.call_args.args[0])
+        testo = scraper.recupera_dati_annuncio_greenhouse(urls[0])
+        self.assertIn("Senior Software Engineer", testo)
+        self.assertIn("Paris, France", testo)
+        self.assertIn("Build reliable software systems", testo)
+        scraper.GREENHOUSE_JOB_CACHE.clear()
 
     def test_retry_workday_su_http_429(self):
         limitato = Mock(status_code=429, headers={"Retry-After": "1"})
