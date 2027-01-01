@@ -607,7 +607,10 @@ def estrai_ral_regex(testo):
 
 def calcola_fascia_ral(minimo, massimo):
 
-    valore = massimo if massimo is not None else minimo
+    if minimo is not None and massimo is not None:
+        valore = (float(minimo) + float(massimo)) / 2
+    else:
+        valore = massimo if massimo is not None else minimo
 
     if valore is None:
         return "Non specificata"
