@@ -1,0 +1,74 @@
+name: Audit link aziende target
+
+on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - "aziende_target.csv"
+      - ".github/workflows/audit-aziende.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verifica tutti i link careers
+        run: |
+          python - <<'PY'
+          import csv, json, time
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+
+          results = []
+          with open("aziende_target.csv", newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+
+          for i, row in enumerate(rows, 1):
+              url = row["url_careers"].strip()
+              req = Request(url, headers={
+                  "User-Agent": "Mozilla/5.0 (compatible; JobJetLinkAudit/1.0)",
+                  "Accept": "text/html,application/xhtml+xml,*/*"
+              })
+              item = {
+                  "id": row["id_azienda"],
+                  "azienda": row["azienda"],
+                  "ats": row["ats_tipo"],
+                  "url": url
+              }
+              try:
+                  with urlopen(req, timeout=18) as response:
+                      item.update(status=response.status, final_url=response.geturl(), error="")
+              except HTTPError as e:
+                  item.update(status=e.code, final_url=e.geturl(), error=f"HTTP {e.code}")
+              except (URLError, TimeoutError, OSError) as e:
+                  item.update(status=0, final_url="", error=str(e)[:240])
+              results.append(item)
+              print(f'{item["id"]} | {item["azienda"]} | {item["status"]} | {item["final_url"] or item["error"]}')
+              time.sleep(0.15)
+
+          with open("audit_link_aziende.json", "w", encoding="utf-8") as f:
+              json.dump(results, f, ensure_ascii=False, indent=2)
+
+          bad = [x for x in results if x["status"] == 0 or x["status"] >= 400]
+          print(f"\nRIEPILOGO: {len(results)-len(bad)}/{len(results)} link senza errore HTTP; {len(bad)} da verificare.")
+          if bad:
+              print("LINK DA VERIFICARE:")
+              for x in bad:
+                  print(f'{x["id"]} | {x["azienda"]} | {x["status"]} | {x["url"]} | {x["error"]}')
+          PY
+
+      - name: Carica rapporto audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-link-aziende
+          path: audit_link_aziende.json
+          if-no-files-found: warn
