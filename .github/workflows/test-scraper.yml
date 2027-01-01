@@ -97,6 +97,22 @@ jobs:
               raise SystemExit("Snam Workday: dettaglio annuncio incompleto.")
           print(f"Snam Workday: {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
 
+          altri_workday = {
+              "Novartis": "https://novartis.wd3.myworkdayjobs.com/Novartis_Careers",
+              "Roche": "https://roche.wd3.myworkdayjobs.com/roche-ext",
+              "Pfizer": "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers",
+              "Lilly": "https://lilly.wd115.myworkdayjobs.com/LLY",
+              "Stellantis": "https://stellantis.wd3.myworkdayjobs.com/external_career_site_id01",
+          }
+          for azienda, board in altri_workday.items():
+              urls = scraper.scopri_link_offerte_workday(board)
+              if not urls:
+                  raise SystemExit(f"{azienda} Workday: nessun annuncio recuperato.")
+              testo = scraper.recupera_dati_annuncio_workday(urls[0])
+              if len(testo) < 60:
+                  raise SystemExit(f"{azienda} Workday: dettaglio annuncio incompleto.")
+              print(f"{azienda} Workday: {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
+
           webuild = "https://jobs.webuildgroup.com/go/LAVORA-CON-NOI-IN-ITALIA/9590301/?locale=it_IT"
           html, _ = scraper.scarica_pagina(webuild)
           if not html:
