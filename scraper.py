@@ -1100,7 +1100,7 @@ def scopri_link_offerte_workday(base_url):
     """
     parsed = urlparse(base_url)
     host = parsed.netloc
-    match = re.match(r"^([a-z0-9-]+)\\.wd[0-9]+\\.myworkdayjobs\\.com$", host, re.I)
+    match = re.match(r"^([a-z0-9-]+)\.wd[0-9]+\.myworkdayjobs\.com$", host, re.I)
     if not match:
         return []
     parti = [p for p in parsed.path.split("/") if p]
@@ -1145,7 +1145,7 @@ def scopri_link_offerte_workday(base_url):
 def recupera_dati_annuncio_workday(url):
     """Recupera descrizione e metadati dalla API CXS del singolo annuncio Workday."""
     parsed = urlparse(url)
-    match = re.match(r"^([a-z0-9-]+)\\.wd[0-9]+\\.myworkdayjobs\\.com$", parsed.netloc, re.I)
+    match = re.match(r"^([a-z0-9-]+)\.wd[0-9]+\.myworkdayjobs\.com$", parsed.netloc, re.I)
     if not match:
         return ""
     parti = [p for p in parsed.path.split("/") if p]
@@ -1854,26 +1854,19 @@ def main():
                 url,
             )
 
-            html, testo = scarica_pagina(url)
-
-            # Deel e Workday hanno contenuti strutturati nelle rispettive
-            # pagine/API pubbliche; recuperali prima della classificazione.
             host_annuncio = urlparse(url).netloc.lower()
-            if "jobs.deel.com" in host_annuncio:
-                testo_deel = recupera_dati_annuncio_deel(url)
-                if len(testo_deel) > len(testo or ""):
-                    testo = testo_deel
-            if re.match(r"^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$", host_annuncio):
-                testo_workday = recupera_dati_annuncio_workday(url)
-                if len(testo_workday) > len(testo or ""):
-                    testo = testo_workday
-
-            # Le pagine Ashby sono spesso renderizzate lato client:
-            # in tal caso usa i dati ufficiali dell'API pubblica.
-            if "jobs.ashbyhq.com" in urlparse(url).netloc.lower():
-                testo_ashby = recupera_dati_annuncio_ashby(url)
-                if len(testo_ashby) > len(testo or ""):
-                    testo = testo_ashby
+            is_workday = bool(re.match(r"^[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com$", host_annuncio))
+            if is_workday:
+                html = None
+                testo = recupera_dati_annuncio_workday(url)
+            elif "jobs.ashbyhq.com" in host_annuncio:
+                html = None
+                testo = recupera_dati_annuncio_ashby(url)
+            elif "jobs.deel.com" in host_annuncio:
+                html = None
+                testo = recupera_dati_annuncio_deel(url)
+            else:
+                html, testo = scarica_pagina(url)
 
             if not testo or len(testo) < 150:
                 log.warning(
