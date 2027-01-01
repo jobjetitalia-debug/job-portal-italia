@@ -69,6 +69,7 @@ jobs:
           boards = {
               "Golden Goose": "https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
               "Brembo": "https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+              "Nexi": "https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
           }
           for azienda, board in boards.items():
               urls = scraper.scopri_link_offerte_oracle(board)
@@ -119,6 +120,7 @@ jobs:
               "Italgas SuccessFactors": "https://carriere.italgas.it/search/?createNewAlert=false&locationsearch=&optionsFacetsDD_customfield1=&optionsFacetsDD_customfield2=&q=",
               "KIKO Recruitee": "https://kikomilano.recruitee.com/",
               "DiaSorin": "https://jobs.diasorin.com/search/",
+              "Ariston SuccessFactors": "https://careers.aristongroup.com/search/?createNewAlert=false&optionsFacetsDD_country=&optionsFacetsDD_department=&optionsFacetsDD_facility=&q=",
           }
           for azienda, board in boards.items():
               html, _ = scraper.scarica_pagina(board)
@@ -127,7 +129,7 @@ jobs:
               urls = scraper.scopri_link_offerte(board, html)
               if not urls:
                   raise SystemExit(f"{azienda}: nessun annuncio individuale individuato.")
-              selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan)-", u, re.I)]
+              selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan|Fabriano|Agrate|Osimo)-", u, re.I)]
               url_test = selezionate[0] if selezionate else urls[0]
               _, testo = scraper.scarica_pagina(url_test)
               if len(testo or "") < 150:
