@@ -1319,6 +1319,85 @@ def recupera_dati_annuncio_greenhouse(url):
     return testo
 
 
+def scopri_link_offerte_sitemap(base_url):
+    """
+    Fallback per career site che espongono le offerte solo via sitemap.
+    È utile soprattutto per alcuni SuccessFactors Career Site Builder
+    che caricano i risultati via JavaScript e non inseriscono i job link
+    nell'HTML iniziale.
+    """
+    parsed_base = urlparse(base_url)
+    host_base = parsed_base.netloc.lower()
+    sitemap_urls = [
+        urljoin(base_url, "/sitemap.xml"),
+        urljoin(base_url, "/sitemap_index.xml"),
+    ]
+    visitati = set()
+    risultati = []
+
+    for sitemap_url in sitemap_urls:
+        if sitemap_url in visitati:
+            continue
+        visitati.add(sitemap_url)
+        try:
+            response = SESSION.get(
+                sitemap_url,
+                timeout=TIMEOUT,
+                headers={"Accept": "application/xml,text/xml,*/*"},
+            )
+            if response.status_code != 200 or not response.text.strip():
+                continue
+            root = ET.fromstring(response.text)
+            locs = [
+                (element.text or "").strip()
+                for element in root.iter()
+                if element.tag.lower().endswith("loc") and element.text
+            ]
+
+            # Gestisce anche sitemap index con sitemap figli.
+            if locs and not any(is_job_detail_url(loc) for loc in locs):
+                for child_url in locs[:10]:
+                    if urlparse(child_url).netloc.lower() != host_base:
+                        continue
+                    if child_url in visitati:
+                        continue
+                    visitati.add(child_url)
+                    try:
+                        child = SESSION.get(child_url, timeout=TIMEOUT)
+                        if child.status_code != 200:
+                            continue
+                        child_root = ET.fromstring(child.text)
+                        locs.extend(
+                            (element.text or "").strip()
+                            for element in child_root.iter()
+                            if element.tag.lower().endswith("loc") and element.text
+                        )
+                    except (requests.RequestException, ET.ParseError):
+                        continue
+
+            for loc in locs:
+                url = pulisci_url(loc)
+                if (
+                    urlparse(url).netloc.lower() == host_base
+                    and is_job_detail_url(url)
+                    and url not in risultati
+                ):
+                    risultati.append(url)
+                    if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                        break
+            if risultati:
+                log.info(
+                    "Sitemap fallback: %s annunci individuati per %s",
+                    len(risultati),
+                    base_url,
+                )
+                return risultati
+        except (requests.RequestException, ET.ParseError, ValueError) as exc:
+            log.debug("Sitemap non disponibile per %s: %s", sitemap_url, exc)
+
+    return []
+
+
 def scopri_link_offerte(base_url, html):
 
     link_oracle = scopri_link_offerte_oracle(base_url)
@@ -1362,6 +1441,17 @@ def scopri_link_offerte(base_url, html):
 
     if not html:
         return []
+
+    # Alcuni SuccessFactors caricano gli annunci via JavaScript:
+    # in questi casi la sitemap contiene i link individuali reali.
+    if (
+        "performancemanager.successfactors." in html.lower()
+        or "rmkcdn.successfactors.com" in html.lower()
+        or "/platform/js/j2w/" in html.lower()
+    ):
+        link_sitemap = scopri_link_offerte_sitemap(base_url)
+        if link_sitemap:
+            return link_sitemap
 
     link_jsonld = estrai_url_jobposting_jsonld(base_url, html)
     if link_jsonld:
