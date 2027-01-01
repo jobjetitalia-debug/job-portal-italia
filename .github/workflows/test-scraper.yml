@@ -127,7 +127,7 @@ jobs:
               "id_offerta", "azienda", "titolo_offerta", "stato_paese",
               "citta", "modalita_lavoro", "industry", "dipartimento",
               "livello_seniority", "tipo_contratto", "orario_lavoro",
-              "ral_min_eur", "ral_max_eur", "ral_fascia",
+              "ral_min_eur", "ral_max_eur", "ral_fascia", "hash_contenuto",
               "data_pubblicazione", "url_annuncio", "fonte_careers",
           }
           with path.open("r", encoding="utf-8-sig", newline="") as file:
@@ -152,6 +152,12 @@ jobs:
                   raise SystemExit("URL duplicato: " + row["url_annuncio"])
               ids.add(row["id_offerta"])
               urls.add(row["url_annuncio"])
+              if len(row["hash_contenuto"]) != 64:
+                  raise SystemExit("Hash contenuto non valido in riga %s" % n)
+              try:
+                  int(row["hash_contenuto"], 16)
+              except ValueError:
+                  raise SystemExit("Hash contenuto non esadecimale in riga %s" % n)
               if not row["url_annuncio"].startswith(("https://", "http://")):
                   raise SystemExit("URL annuncio non valido: " + row["url_annuncio"])
               if not scraper.paese_europeo(row["stato_paese"]):
