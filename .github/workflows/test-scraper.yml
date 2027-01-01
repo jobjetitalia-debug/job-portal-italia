@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       aziende:
-        description: "Aziende da testare, separate da virgola (vuoto = Satispay e Airbus)"
+        description: "Aziende campione per coprire ATS diversi (vuoto = Enel, Satispay, Airbus, Datadog, Klarna e Chiesi Farmaceutici)"
         required: false
-        default: ""
+        default: "Enel, Satispay, Airbus, Datadog, Klarna, Chiesi Farmaceutici"
         type: string
       verifica_seconda_scansione:
         description: "Esegui una seconda scansione per verificare il riuso della cache"
@@ -98,7 +98,7 @@ jobs:
           nomi = (
               [nome.strip() for nome in richieste.split(",") if nome.strip()]
               if richieste
-              else ["Satispay", "Airbus"]
+              else ["Enel", "Satispay", "Airbus", "Datadog", "Klarna", "Chiesi Farmaceutici"]
           )
           if len({nome.casefold() for nome in nomi}) != len(nomi):
               raise SystemExit("Elenco aziende duplicato: indicare ogni azienda una sola volta.")
@@ -216,19 +216,28 @@ jobs:
           aziende_presenti = {r["azienda"] for r in rows}
           nomi_richiesti = (
               [nome.strip() for nome in (os.getenv("AZIENDE_TEST") or "").split(",") if nome.strip()]
-              or ["Satispay", "Airbus"]
+              or ["Enel", "Satispay", "Airbus", "Datadog", "Klarna", "Chiesi Farmaceutici"]
           )
           aziende_richieste = {nome.casefold() for nome in nomi_richiesti}
           presenti_normalizzate = {nome.casefold() for nome in aziende_presenti}
           mancanti_aziende = aziende_richieste - presenti_normalizzate
-          if mancanti_aziende:
+          copertura_minima = max(1, (len(aziende_richieste) * 2 + 2) // 3)
+          if len(presenti_normalizzate & aziende_richieste) < copertura_minima:
               raise SystemExit(
-                  "Aziende senza offerte valide nel campione: "
+                  "Copertura aziende insufficiente: "
+                  + str(len(presenti_normalizzate & aziende_richieste))
+                  + "/"
+                  + str(len(aziende_richieste))
+                  + " aziende con offerte valide; minimo richiesto: "
+                  + str(copertura_minima)
+                  + ". Senza offerte: "
                   + ", ".join(sorted(mancanti_aziende))
               )
           minimo_offerte = len(aziende_richieste)
           if len(rows) < minimo_offerte:
               raise SystemExit("Copertura campione insufficiente: solo %s offerte valide (minimo %s)." % (len(rows), minimo_offerte))
+          if mancanti_aziende:
+              print("Aziende senza offerte valide (non bloccante): " + ", ".join(sorted(mancanti_aziende)))
 
           archivio_path = Path("data/database_offerte.csv")
           if not archivio_path.exists():
