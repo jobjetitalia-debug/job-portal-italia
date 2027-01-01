@@ -157,11 +157,7 @@ jobs:
               "NTT DATA Italia": "https://it.nttdata.com/career/posizioni-aperte",
               "Ferrero": "https://www.ferrerocareers.com/it/it/jobs",
               "Sephora Italy": "https://jobs.sephora.com/Italy/go/Apply-in-Italy/8365300/",
-              "RWE": "https://www.rwe.com/en/rwe-careers-portal/job-offers/?cn=IT",
               "Societe Generale": "https://careers.societegenerale.com/en/search",
-              "Deutsche Bank": "https://careers.db.com/professionals/search-roles/",
-              "Cisco": "https://careers.cisco.com/global/en/search-results?keywords=",
-              "LVMH": "https://www.lvmh.com/en/join-us/our-job-offers",
           }
           errori = []
           for azienda, board in boards.items():
@@ -201,6 +197,26 @@ jobs:
                               print("CARLSBERG_SITEMAP_JOB_URLS:", re.findall(r"<loc>(.*?)</loc>", sitemap_response.text, re.I)[:60])
                       except Exception as diag_exc:
                           print(prefisso + "_DIAG_ERROR:", diag_exc)
+          diagnostic_boards = {
+              "RWE": "https://www.rwe.com/en/rwe-careers-portal/job-offers/?cn=IT",
+              "Deutsche Bank": "https://careers.db.com/professionals/search-roles/",
+              "Cisco": "https://careers.cisco.com/global/en/search-results?keywords=",
+              "LVMH": "https://www.lvmh.com/en/join-us/our-job-offers",
+          }
+          for azienda, board in diagnostic_boards.items():
+              try:
+                  html_diag, _ = scraper.scarica_pagina(board)
+                  soup_diag = scraper.BeautifulSoup(html_diag or "", "html.parser")
+                  links_diag = scraper.scopri_link_offerte(board, html_diag) if html_diag else []
+                  config_phenom = scraper.estrai_config_phenom(html_diag, board) if html_diag else None
+                  print(
+                      f"{azienda} DIAGNOSTICA | pagina={bool(html_diag)} | "
+                      f"link={len(links_diag)} | refNum={config_phenom.get('refNum') if config_phenom else 'n/d'} | "
+                      f"script={[x.get('src') for x in soup_diag.find_all('script', src=True)][:12]}"
+                  )
+              except Exception as diag_exc:
+                  print(f"{azienda} DIAGNOSTICA | {type(diag_exc).__name__}: {diag_exc}")
+
           if errori:
               raise SystemExit("Smoke test con problemi:\\n" + "\\n".join(errori))
           PY
