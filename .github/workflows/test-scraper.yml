@@ -121,12 +121,16 @@ jobs:
               "KIKO Recruitee": "https://kikomilano.recruitee.com/",
               "DiaSorin": "https://jobs.diasorin.com/search/",
               "Ariston SuccessFactors": "https://careers.aristongroup.com/search/?createNewAlert=false&optionsFacetsDD_country=&optionsFacetsDD_department=&optionsFacetsDD_facility=&q=",
+              "Max Mara SmartRecruiters": "https://careers.smartrecruiters.com/MaxMaraFashionGroup/",
           }
           for azienda, board in boards.items():
-              html, _ = scraper.scarica_pagina(board)
-              if not html:
-                  raise SystemExit(f"{azienda}: job board non scaricabile.")
-              urls = scraper.scopri_link_offerte(board, html)
+              if "smartrecruiters.com" in board:
+                  urls = scraper.scopri_link_offerte(board, None)
+              else:
+                  html, _ = scraper.scarica_pagina(board)
+                  if not html:
+                      raise SystemExit(f"{azienda}: job board non scaricabile.")
+                  urls = scraper.scopri_link_offerte(board, html)
               if not urls:
                   raise SystemExit(f"{azienda}: nessun annuncio individuale individuato.")
               selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan|Fabriano|Agrate|Osimo)-", u, re.I)]
