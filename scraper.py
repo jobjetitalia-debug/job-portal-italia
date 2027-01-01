@@ -38,6 +38,7 @@ GEMINI_MIN_INTERVAL = float(os.getenv("GEMINI_MIN_INTERVAL", "4.5"))
 ULTIMA_CHIAMATA_GEMINI = 0.0
 CLIENT_GEMINI_ATTIVO = None
 CLIENT_GEMINI_RISERVA = None
+ASHBY_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -898,6 +899,7 @@ def scopri_link_offerte(base_url, html):
                 response.raise_for_status()
                 payload = response.json()
                 jobs = payload.get("jobs", [])
+                ASHBY_JOB_CACHE[board] = jobs
                 risultati = []
                 visti_api = set()
                 for job in jobs:
@@ -1203,17 +1205,20 @@ def recupera_dati_annuncio_ashby(url):
         + board
     )
 
-    try:
-        response = SESSION.get(
-            api_url,
-            timeout=TIMEOUT,
-            headers={"Accept": "application/json"},
-        )
-        response.raise_for_status()
-        jobs = response.json().get("jobs", [])
-    except (requests.RequestException, ValueError, AttributeError) as exc:
-        log.warning("Ashby metadata non disponibili per %s: %s", url, exc)
-        return ""
+    jobs = ASHBY_JOB_CACHE.get(board)
+    if jobs is None:
+        try:
+            response = SESSION.get(
+                api_url,
+                timeout=TIMEOUT,
+                headers={"Accept": "application/json"},
+            )
+            response.raise_for_status()
+            jobs = response.json().get("jobs", [])
+            ASHBY_JOB_CACHE[board] = jobs
+        except (requests.RequestException, ValueError, AttributeError) as exc:
+            log.warning("Ashby metadata non disponibili per %s: %s", url, exc)
+            return ""
 
     target = pulisci_url(url).casefold()
     for job in jobs:
