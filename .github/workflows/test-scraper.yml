@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/test-scraper.yml"
       - "aziende_target.csv"
+      - "scraper.py"
+      - "tests/**"
   workflow_dispatch:
     inputs:
       aziende:
@@ -57,6 +59,26 @@ jobs:
         run: |
           python -m py_compile scraper.py
           python -m unittest discover -s tests -v
+
+      - name: Smoke test API Oracle senza consumo Gemini
+        run: |
+          python - <<'PY'
+          import scraper
+
+          boards = {
+              "Golden Goose": "https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+              "Brembo": "https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+          }
+          for azienda, board in boards.items():
+              urls = scraper.scopri_link_offerte_oracle(board)
+              if not urls:
+                  raise SystemExit(f"{azienda}: nessuna offerta restituita dall'API Oracle.")
+              testo = scraper.recupera_dati_annuncio_oracle(urls[0])
+              if len(testo) < 150:
+                  raise SystemExit(f"{azienda}: dettaglio Oracle incompleto ({len(testo)} caratteri).")
+              print(f"{azienda}: {len(urls)} annunci trovati; dettaglio verificato ({len(testo)} caratteri).")
+              scraper.ORACLE_JOB_CACHE.clear()
+          PY
 
       - name: Verifica secret Gemini
         env:
