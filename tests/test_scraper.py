@@ -182,6 +182,49 @@ class TestCacheClassificazioni(unittest.TestCase):
                 self.assertEqual(scraper.leggi_cache_classificazioni_valide(), {})
 
 
+    def test_database_storico_conserva_non_osservate_e_aggiorna_per_url(self):
+        import tempfile
+        from pathlib import Path
+
+        campi = {
+            "id_offerta": "JJ-1",
+            "data_pubblicazione": "2027-01-01",
+            "ultimo_controllo": "2027-01-01T10:00:00+00:00",
+            "attiva": "SI",
+            "azienda": "Example",
+            "titolo_offerta": "Engineer",
+            "url_annuncio": "https://example.com/jobs/1",
+            "fonte_careers": "https://example.com/careers",
+            "stato_paese": "Italia",
+            "citta": "Milano",
+            "modalita_lavoro": "Ibrido",
+            "industry": "Tech",
+            "dipartimento": "Ingegneria e IT",
+            "livello_seniority": "Mid",
+            "tipo_contratto": "Tempo indeterminato",
+            "orario_lavoro": "Tempo pieno",
+            "ral_min_eur": "",
+            "ral_max_eur": "",
+            "ral_fascia": "",
+            "hash_contenuto": "a" * 64,
+        }
+        with tempfile.TemporaryDirectory() as cartella:
+            percorso = Path(cartella) / "database_offerte.csv"
+            with patch.object(scraper, "DATABASE_FILE", percorso):
+                self.assertEqual(scraper.aggiorna_database_storico([campi]), 1)
+                nuova = dict(campi, titolo_offerta="Senior Engineer", hash_contenuto="b" * 64)
+                self.assertEqual(scraper.aggiorna_database_storico([nuova]), 1)
+                archivio = scraper.leggi_database_storico()
+                self.assertEqual(len(archivio), 1)
+                riga = archivio[scraper.pulisci_url(campi["url_annuncio"])]
+                self.assertEqual(riga["titolo_offerta"], "Senior Engineer")
+                self.assertEqual(riga["presente_ultima_scansione"], "SI")
+                self.assertEqual(scraper.aggiorna_database_storico([]), 1)
+                riga = scraper.leggi_database_storico()[scraper.pulisci_url(campi["url_annuncio"])]
+                self.assertEqual(riga["presente_ultima_scansione"], "NO")
+                self.assertEqual(riga["attiva"], "SI")
+
+
 class TestRetribuzione(unittest.TestCase):
     def test_importi_europei(self):
         self.assertEqual(scraper.converti_importo("25.000"), 25000)
