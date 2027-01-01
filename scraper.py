@@ -1388,6 +1388,25 @@ def _phenom_slug(titolo):
     return re.sub(r"[^a-z0-9]+", "-", testo.lower()).strip("-")
 
 
+def phenom_localita_fuori_europa(job):
+    """True solo quando il widget Phenom dichiara una sede extraeuropea certa."""
+    if not isinstance(job, dict):
+        return False
+    paese = job.get("country") or job.get("countryName") or job.get("country_name") or ""
+    citta = job.get("city") or job.get("cityName") or job.get("location") or ""
+    if isinstance(paese, dict):
+        paese = paese.get("name") or paese.get("label") or paese.get("value") or ""
+    if isinstance(citta, dict):
+        citta = citta.get("city") or citta.get("name") or citta.get("label") or ""
+    paese_norm = normalizza_paese(str(paese))
+    citta_norm = normalizza_paese(str(citta))
+    if paese_norm and paese_norm in PAESI_EXTRA_EUROPA:
+        return True
+    if citta_norm in CITTA_EXTRA_EUROPA:
+        return True
+    return False
+
+
 def scopri_link_offerte_phenom(base_url, html):
     """
     Legge il widget pubblico Phenom (/widgets) usato dai career site.
@@ -1402,7 +1421,7 @@ def scopri_link_offerte_phenom(base_url, html):
     offset = 0
     size = 100
     try:
-        while len(risultati) < MAX_CANDIDATI_PER_AZIENDA:
+        while len(risultati) < MAX_CANDIDATI_PER_AZIENDA and offset < 500:
             payload = {
                 "lang": config["locale"],
                 "deviceType": "desktop",
@@ -1448,6 +1467,11 @@ def scopri_link_offerte_phenom(base_url, html):
                 break
 
             for job in jobs:
+                # I board Phenom possono mostrare risultati globali anche
+                # nella versione italiana: scarta sedi chiaramente extra-UE
+                # prima di aggiungere candidati e consumare quota Gemini.
+                if phenom_localita_fuori_europa(job):
+                    continue
                 job_id = str(
                     job.get("jobSeqNo")
                     or job.get("jobId")
@@ -1506,7 +1530,13 @@ def scopri_link_offerte_phenom(base_url, html):
                     if isinstance(nodo, dict):
                         contenuto = nodo.get("data") if isinstance(nodo.get("data"), dict) else nodo
                         totale = contenuto.get("totalHits") or contenuto.get("total") or contenuto.get("totalResults") or totale
-            if len(jobs) < size or (totale and offset >= int(totale)):
+            if totale:
+                try:
+                    if offset >= int(totale):
+                        break
+                except (TypeError, ValueError):
+                    pass
+            elif len(jobs) < size:
                 break
 
         if risultati:
@@ -2952,6 +2982,11 @@ def main():
 
             host_annuncio = urlparse(url).netloc.lower()
             is_workday = bool(re.match(r"^[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com$", host_annuncio))
+            phenom_cached = PHENOM_JOB_CACHE.get(pulisci_url(url))
+            if phenom_cached and phenom_localita_fuori_europa(phenom_cached.get("job", {})):
+                pagine_scartate += 1
+                log.info("Phenom escluso prima di Gemini: sede extraeuropea | %s", url)
+                continue
             if is_workday:
                 html = None
                 testo = recupera_dati_annuncio_workday(url)
