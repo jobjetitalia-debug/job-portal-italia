@@ -1578,18 +1578,6 @@ TESTO ANNUNCIO:
 
         return None
 
-    # Il Paese della sede aziendale deve essere europeo.
-    if not paese_europeo(paese_default):
-
-        log.warning(
-            "AZIENDA ESCLUSA: sede non verificata o extraeuropea "
-            "| %s | Paese: %s",
-            azienda,
-            paese_default,
-        )
-
-        return None
-
     paese_offerta = normalizza_paese_output(risultato.stato_paese)
 
     # La sede del datore di lavoro non determina il mercato della posizione.
