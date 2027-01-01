@@ -80,6 +80,34 @@ jobs:
               scraper.ORACLE_JOB_CACHE.clear()
           PY
 
+      - name: Smoke test Workday e board HTML senza Gemini
+        run: |
+          python - <<'PY'
+          import scraper
+
+          # Snam: Workday API; Webuild: job board HTML con annunci pubblici.
+          workday = "https://snam.wd103.myworkdayjobs.com/en-US/Carriere"
+          urls = scraper.scopri_link_offerte_workday(workday)
+          if not urls:
+              raise SystemExit("Snam Workday: nessun annuncio recuperato.")
+          testo = scraper.recupera_dati_annuncio_workday(urls[0])
+          if len(testo) < 60:
+              raise SystemExit("Snam Workday: dettaglio annuncio incompleto.")
+          print(f"Snam Workday: {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
+
+          webuild = "https://jobs.webuildgroup.com/?locale=it_IT"
+          html, _ = scraper.scarica_pagina(webuild)
+          if not html:
+              raise SystemExit("Webuild: impossibile scaricare il job board.")
+          offerte = scraper.scopri_link_offerte(webuild, html)
+          if not offerte:
+              raise SystemExit("Webuild: nessun link a offerte individuali individuato.")
+          _, dettaglio = scraper.scarica_pagina(offerte[0])
+          if len(dettaglio or "") < 150:
+              raise SystemExit("Webuild: dettaglio della prima offerta troppo corto.")
+          print(f"Webuild: {len(offerte)} link individuali; dettaglio verificato ({len(dettaglio)} caratteri).")
+          PY
+
       - name: Verifica secret Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
