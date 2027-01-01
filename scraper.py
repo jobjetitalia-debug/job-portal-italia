@@ -31,6 +31,9 @@ MAX_OFFERTE = int(os.getenv("MAX_OFFERTE_PER_AZIENDA", "10"))
 MAX_CANDIDATI_PER_AZIENDA = max(MAX_OFFERTE * 5, 25)
 TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "20"))
 PAUSA = float(os.getenv("PAUSA_RICHIESTE", "0.5"))
+# Gemini Free consente 15 richieste/minuto: manteniamo un margine di sicurezza.
+GEMINI_MIN_INTERVAL = float(os.getenv("GEMINI_MIN_INTERVAL", "4.5"))
+ULTIMA_CHIAMATA_GEMINI = 0.0
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -952,12 +955,24 @@ def recupera_dati_annuncio_ashby(url):
 # GEMINI
 # ============================================================
 
-def chiama_gemini(client, prompt, tentativi=3):
+def chiama_gemini(client, prompt, tentativi=4):
+    global ULTIMA_CHIAMATA_GEMINI
 
     for numero in range(tentativi):
 
         try:
+            # Limita il ritmo delle chiamate per restare sotto la quota
+            # gratuita di 15 richieste al minuto.
+            trascorso = time.monotonic() - ULTIMA_CHIAMATA_GEMINI
+            attesa_rate = GEMINI_MIN_INTERVAL - trascorso
+            if attesa_rate > 0:
+                log.info(
+                    "Limite Gemini Free: attendo %.1f secondi prima della richiesta.",
+                    attesa_rate,
+                )
+                time.sleep(attesa_rate)
 
+            ULTIMA_CHIAMATA_GEMINI = time.monotonic()
             response = client.models.generate_content(
                 model=MODEL,
                 contents=prompt,
@@ -976,7 +991,6 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
         except Exception as exc:
-
             messaggio = str(exc).lower()
 
             permanenti = (
@@ -990,7 +1004,6 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
             if any(x in messaggio for x in permanenti):
-
                 raise ErroreGemini(
                     f"Errore Gemini non recuperabile: {exc}"
                 ) from exc
@@ -1009,19 +1022,28 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
             if not retry or numero == tentativi - 1:
-
                 raise ErroreGemini(
                     f"Errore Gemini: {exc}"
                 ) from exc
 
-            attesa = 3 * (numero + 1)
+            # Rispetta il Retry-After indicato da Google (es. "retry in 32s").
+            retry_match = re.search(
+                r"retry in\\s+([0-9]+(?:\\.[0-9]+)?)s",
+                str(exc),
+                re.IGNORECASE,
+            )
+            if retry_match:
+                attesa = max(float(retry_match.group(1)) + 1.0, GEMINI_MIN_INTERVAL)
+            else:
+                attesa = max(3 * (numero + 1), GEMINI_MIN_INTERVAL)
 
             log.warning(
                 "Gemini temporaneamente non disponibile. "
-                "Nuovo tentativo tra %s secondi.",
+                "Nuovo tentativo %s/%s tra %.1f secondi.",
+                numero + 2,
+                tentativi,
                 attesa,
             )
-
             time.sleep(attesa)
 
     raise ErroreGemini("Classificazione Gemini fallita")
