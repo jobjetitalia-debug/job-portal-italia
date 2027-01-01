@@ -1,9 +1,6 @@
 name: JobJet - Validazione codice e campi
 
 on:
-  push:
-    branches:
-      - ottimizzazione-gemini-quota
   pull_request:
     branches:
       - main
