@@ -992,7 +992,7 @@ def is_job_detail_url(url):
     contenitori = {
         "jobs", "job", "careers", "career", "positions", "position",
         "openings", "opening", "roles", "role", "vacancies", "vacancy",
-        "opportunities",
+        "opportunities", "job-offers", "our-job-offers",
     }
     if path in {"/jobs", "/job", "/careers", "/career", "/positions", "/openings", "/roles"}:
         return False
@@ -1015,7 +1015,7 @@ def is_job_detail_url(url):
     if segmenti[-1] in contenitori:
         return False
     if any(segmento in {"job", "jobs", "position", "positions", "opening", "openings",
-                        "role", "roles", "vacancy", "vacancies", "opportunities"}
+                        "role", "roles", "vacancy", "vacancies", "opportunities", "job-offers", "our-job-offers"}
            for segmento in segmenti[:-1]):
         return True
     if any(segmento in {"career", "careers"} for segmento in segmenti[:-1]) and len(segmenti) >= 2:
