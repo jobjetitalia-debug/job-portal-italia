@@ -51,15 +51,13 @@ jobs:
             exit 1
           fi
 
-      - name: Prepara test limitato a tre aziende
+      - name: Prepara test limitato a quattro aziende
         run: |
           python - <<'PY'
           import csv
           from pathlib import Path
 
           path = Path("aziende_target.csv")
-          richieste = {"Satispay", "Revolut", "SAP Italia", "Bending Spoons"}
-
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
               if not reader.fieldnames:
