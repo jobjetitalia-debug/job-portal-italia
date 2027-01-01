@@ -37,6 +37,7 @@ class TestNormalizzazione(unittest.TestCase):
 
     def test_url_annuncio_vs_pagina_contenitore(self):
         self.assertFalse(scraper.is_job_detail_url("https://www.airbus.com/en/careers"))
+        self.assertTrue(scraper.is_job_detail_url("https://careers.example.com/careers/senior-software-engineer"))
         self.assertFalse(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_job_detail_url("https://jobs.zalando.com/en/our-culture/perks-and-benefits"))
         self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
