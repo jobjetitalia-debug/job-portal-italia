@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 # ============================================================
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-CACHE_VERSION = "2"  # Incrementare quando cambiano prompt o regole di classificazione.
+CACHE_VERSION = "3"  # Incrementare quando cambiano prompt, normalizzazioni o regole di classificazione.
 
 MAX_OFFERTE = int(os.getenv("MAX_OFFERTE_PER_AZIENDA", "10"))
 # Analizza più candidati per trovare offerte europee oltre i primi risultati.
