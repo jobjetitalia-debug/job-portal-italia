@@ -45,6 +45,7 @@ WORKDAY_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
+SCARTI_CACHE_FILE = Path("data/classificazioni_scartate.json")
 LOG_FILE = Path("data/scraper.log")
 
 HEADERS = {
@@ -1923,6 +1924,33 @@ def leggi_cache_offerte():
     return cache
 
 
+def leggi_cache_scartate():
+    """Carica gli annunci già esclusi, evitando di riclassificarli se invariati."""
+    if not SCARTI_CACHE_FILE.exists():
+        return {}
+    try:
+        with SCARTI_CACHE_FILE.open("r", encoding="utf-8") as file:
+            dati = json.load(file)
+        if isinstance(dati, dict):
+            return {
+                pulisci_url(url): valore
+                for url, valore in dati.items()
+                if isinstance(url, str) and isinstance(valore, str)
+            }
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Cache classificazioni scartate non leggibile: %s", exc)
+    return {}
+
+
+def salva_cache_scartate(cache):
+    """Scrive la cache in modo atomico per non lasciare JSON incompleti."""
+    SCARTI_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporaneo = SCARTI_CACHE_FILE.with_suffix(".json.tmp")
+    with temporaneo.open("w", encoding="utf-8") as file:
+        json.dump(cache, file, ensure_ascii=False, indent=2, sort_keys=True)
+    temporaneo.replace(SCARTI_CACHE_FILE)
+
+
 def salva_csv(risultati):
 
     OUTPUT_FILE.parent.mkdir(
@@ -1986,6 +2014,7 @@ def main():
 
     risultati = []
     cache_precedente = leggi_cache_offerte()
+    cache_scartate = leggi_cache_scartate()
     classificazioni_riutilizzate = 0
     classificazioni_gemini = 0
     log.info("Offerte precedenti disponibili per riuso: %s", len(cache_precedente))
@@ -2144,7 +2173,17 @@ def main():
 
             pagine_analizzate += 1
             hash_contenuto = hash_contenuto_offerta(azienda, industry, paese, testo)
-            precedente = cache_precedente.get(pulisci_url(url))
+            url_cache = pulisci_url(url)
+            if cache_scartate.get(url_cache) == hash_contenuto:
+                pagine_scartate += 1
+                classificazioni_riutilizzate += 1
+                log.info(
+                    "Contenuto invariato: esclusione precedente riutilizzata, chiamata Gemini saltata | %s",
+                    url,
+                )
+                continue
+
+            precedente = cache_precedente.get(url_cache)
             campi_cache = (
                 "azienda", "titolo_offerta", "stato_paese", "citta",
                 "modalita_lavoro", "industry", "dipartimento",
@@ -2184,7 +2223,14 @@ def main():
             if classificazione is None:
 
                 pagine_scartate += 1
+                cache_scartate[url_cache] = hash_contenuto
+                salva_cache_scartate(cache_scartate)
                 continue
+
+            # Se un annuncio torna valido dopo una modifica, elimina l'esclusione precedente.
+            if url_cache in cache_scartate:
+                cache_scartate.pop(url_cache, None)
+                salva_cache_scartate(cache_scartate)
 
             data_raw = (
                 classificazione.pop("data_pubblicazione", "")
