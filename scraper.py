@@ -44,6 +44,7 @@ ASHBY_JOB_CACHE = {}
 WORKDAY_JOB_CACHE = {}
 GREENHOUSE_JOB_CACHE = {}
 ORACLE_JOB_CACHE = {}
+SMARTRECRUITERS_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -996,6 +997,8 @@ def is_job_detail_url(url):
         return False
 
     # Board ATS con URL individuali senza la parola /job/ nel percorso.
+    if "jobs.smartrecruiters.com" in host:
+        return len(segmenti) >= 2 and segmenti[-1] not in contenitori
     if "jobs.ashbyhq.com" in host:
         return len(segmenti) >= 2 and segmenti[-1] not in contenitori
     if "jobs.lever.co" in host or "hire.trakstar.com" in host:
@@ -1184,6 +1187,68 @@ def data_pubblicazione_oracle(url):
     )
 
 
+def scopri_link_offerte_smartrecruiters(base_url):
+    """
+    Recupera le offerte dal feed pubblico SmartRecruiters.
+    Le pagine careers.* sono spesso renderizzate via JavaScript e non
+    espongono i link degli annunci nel markup iniziale.
+    """
+    parsed = urlparse(base_url)
+    host = parsed.netloc.lower()
+    if host not in {"careers.smartrecruiters.com", "www.careers.smartrecruiters.com",
+                    "jobs.smartrecruiters.com", "www.jobs.smartrecruiters.com"}:
+        return []
+
+    parti = [p for p in parsed.path.split("/") if p]
+    if not parti:
+        return []
+    company = parti[0]
+    if company.lower() in {"jobs", "search", "careers"}:
+        return []
+
+    api_url = f"https://api.smartrecruiters.com/v1/companies/{company}/postings"
+    risultati = []
+    offset = 0
+    try:
+        while len(risultati) < MAX_CANDIDATI_PER_AZIENDA:
+            response = SESSION.get(
+                api_url,
+                params={"limit": 100, "offset": offset},
+                timeout=TIMEOUT,
+                headers={"Accept": "application/json"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+            postings = payload.get("content") or payload.get("postings") or []
+            if not postings:
+                break
+            for posting in postings:
+                job_id = str(posting.get("id") or "").strip()
+                if not job_id:
+                    continue
+                job_url = pulisci_url(f"https://jobs.smartrecruiters.com/{company}/{job_id}")
+                SMARTRECRUITERS_JOB_CACHE[job_url] = {
+                    "company": company,
+                    "posting": posting,
+                }
+                risultati.append(job_url)
+                if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                    break
+            offset += len(postings)
+            totale = payload.get("totalFound") or payload.get("total") or 0
+            if len(postings) < 100 or (totale and offset >= totale):
+                break
+        log.info(
+            "SmartRecruiters API %s: %s annunci individuati",
+            company,
+            len(risultati),
+        )
+        return risultati[:MAX_CANDIDATI_PER_AZIENDA]
+    except (requests.RequestException, ValueError, AttributeError, KeyError) as exc:
+        log.warning("SmartRecruiters API non disponibile per %s: %s", base_url, exc)
+        return []
+
+
 def scopri_link_offerte_greenhouse(base_url):
     """
     Recupera le offerte Datadog dal job board pubblico Greenhouse.
@@ -1259,6 +1324,10 @@ def scopri_link_offerte(base_url, html):
     link_oracle = scopri_link_offerte_oracle(base_url)
     if link_oracle:
         return link_oracle
+
+    link_smartrecruiters = scopri_link_offerte_smartrecruiters(base_url)
+    if link_smartrecruiters:
+        return link_smartrecruiters
 
     link_greenhouse = scopri_link_offerte_greenhouse(base_url)
     if link_greenhouse:
