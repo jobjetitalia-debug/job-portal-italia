@@ -79,6 +79,53 @@ class TestNormalizzazione(unittest.TestCase):
         urls = scraper.scopri_link_offerte("https://careers.chiesi.com/search/", html)
         self.assertEqual(urls, ["https://careers.chiesi.com/job/Parma-Engineer/1378927057"])
 
+    def test_oracle_candidate_experience_api_e_metadata(self):
+        lista = Mock()
+        lista.json.return_value = {
+            "items": [{
+                "TotalJobsCount": 1,
+                "requisitionList": [{
+                    "Id": "12345",
+                    "Title": "Data Analyst",
+                    "PrimaryLocation": "Milan",
+                    "PrimaryLocationCountry": "Italy",
+                    "PostedDate": "2027-01-01",
+                    "ShortDescriptionStr": "Analyze business data and build reporting.",
+                }],
+            }]
+        }
+        lista.raise_for_status.return_value = None
+
+        dettaglio = Mock()
+        dettaglio.json.return_value = {
+            "items": [{
+                "Title": "Data Analyst",
+                "ExternalPostedStartDate": "2027-01-01",
+                "ExternalDescriptionStr": "<p>Analyze datasets and build reliable reports.</p>",
+                "ExternalResponsibilitiesStr": "<p>Work with stakeholders and data teams.</p>",
+                "ExternalQualificationsStr": "<p>Experience with SQL and Python.</p>",
+            }]
+        }
+        dettaglio.raise_for_status.return_value = None
+
+        board = "https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs"
+        with patch.object(scraper.SESSION, "get", side_effect=[lista, dettaglio]) as get:
+            urls = scraper.scopri_link_offerte_oracle(board)
+            self.assertEqual(
+                urls,
+                ["https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/12345"],
+            )
+            testo = scraper.recupera_dati_annuncio_oracle(urls[0])
+
+        self.assertEqual(get.call_count, 2)
+        self.assertIn("Data Analyst", testo)
+        self.assertIn("Milan", testo)
+        self.assertIn("Analyze datasets", testo)
+        self.assertIn("SQL and Python", testo)
+        self.assertEqual(scraper.data_pubblicazione_oracle(urls[0]), "2027-01-01")
+        self.assertTrue(scraper.is_oracle_url(board))
+        scraper.ORACLE_JOB_CACHE.clear()
+
     def test_greenhouse_datadog_api_e_metadata(self):
         risposta = Mock()
         risposta.json.return_value = {
