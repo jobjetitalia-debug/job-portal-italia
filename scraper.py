@@ -865,6 +865,82 @@ def scopri_link_offerte(base_url, html):
     return candidati
 
 
+
+def recupera_dati_annuncio_ashby(url):
+    """
+    Recupera i metadati completi dall'API pubblica Ashby.
+    Restituisce testo strutturato utile alla classificazione quando
+    la pagina individuale è renderizzata via JavaScript e quasi vuota.
+    """
+    parsed = urlparse(url)
+    parti = [p for p in parsed.path.split("/") if p]
+    if len(parti) < 2 or "ashbyhq.com" not in parsed.netloc.lower():
+        return ""
+
+    board = parti[0]
+    api_url = (
+        "https://api.ashbyhq.com/posting-api/job-board/"
+        + board
+    )
+
+    try:
+        response = SESSION.get(
+            api_url,
+            timeout=TIMEOUT,
+            headers={"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        jobs = response.json().get("jobs", [])
+    except (requests.RequestException, ValueError, AttributeError) as exc:
+        log.warning("Ashby metadata non disponibili per %s: %s", url, exc)
+        return ""
+
+    target = pulisci_url(url).casefold()
+    for job in jobs:
+        urls = [
+            job.get("jobUrl") or "",
+            job.get("applyUrl") or "",
+        ]
+        if not any(pulisci_url(x).casefold() == target for x in urls if x):
+            continue
+
+        descrizione = (
+            job.get("descriptionPlain")
+            or job.get("descriptionText")
+            or job.get("descriptionHtml")
+            or job.get("description")
+            or ""
+        )
+        if isinstance(descrizione, dict):
+            descrizione = descrizione.get("text") or descrizione.get("html") or ""
+        if descrizione:
+            descrizione = BeautifulSoup(str(descrizione), "html.parser").get_text(" ", strip=True)
+
+        campi = {
+            "Titolo": job.get("title"),
+            "Località dichiarata dall'annuncio": job.get("location"),
+            "Dipartimento": job.get("department"),
+            "Team": job.get("team"),
+            "Tipo di impiego": job.get("employmentType"),
+            "Data pubblicazione": job.get("publishedAt"),
+            "Descrizione": descrizione,
+        }
+        testo = "\\n".join(
+            f"{nome}: {valore}"
+            for nome, valore in campi.items()
+            if valore not in (None, "")
+        )
+        log.info(
+            "Ashby metadata recuperati | titolo=%s | location=%s | testo=%s caratteri",
+            job.get("title", ""),
+            job.get("location", ""),
+            len(testo),
+        )
+        return testo
+
+    log.warning("Annuncio non trovato nell'API Ashby: %s", url)
+    return ""
+
 # ============================================================
 # GEMINI
 # ============================================================
@@ -1392,14 +1468,23 @@ def main():
 
             html, testo = scarica_pagina(url)
 
-            if (
-                not html
-                or not testo
-                or len(testo) < 150
-            ):
+            # Le pagine Ashby sono spesso renderizzate lato client:
+            # in tal caso usa i dati ufficiali dell'API pubblica.
+            if "jobs.ashbyhq.com" in urlparse(url).netloc.lower():
+                testo_ashby = recupera_dati_annuncio_ashby(url)
+                if len(testo_ashby) > len(testo or ""):
+                    testo = testo_ashby
+
+            if not testo or len(testo) < 150:
+                log.warning(
+                    "Annuncio ignorato: contenuto insufficiente (%s caratteri) | %s",
+                    len(testo or ""),
+                    url,
+                )
                 continue
 
             pagine_analizzate += 1
+            log.info("Contenuto annuncio: %s caratteri | %s", len(testo), url)
 
             try:
 
