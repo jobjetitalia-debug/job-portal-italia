@@ -1792,8 +1792,10 @@ def scopri_link_offerte(base_url, html):
     if not html:
         return []
 
-    # PwC, NTT DATA e altri career site usano il widget pubblico Phenom.
-    if "CareerConnectResources/" in html and "refNum" in html:
+    # I career site Phenom espongono refNum nella configurazione o nel
+    # percorso degli asset CDN: non tutti stampano la chiave letterale "refNum".
+    config_phenom = estrai_config_phenom(html, base_url)
+    if config_phenom:
         link_phenom = scopri_link_offerte_phenom(base_url, html)
         if link_phenom:
             return link_phenom
