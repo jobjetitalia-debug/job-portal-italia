@@ -77,6 +77,17 @@ class TestNormalizzazione(unittest.TestCase):
         finally:
             scraper.WORKDAY_JOB_CACHE.pop(url, None)
 
+    def test_data_pubblicazione_workday(self):
+        url = "https://ag.wd3.myworkdayjobs.com/job/Munich/Engineer_JR123"
+        scraper.WORKDAY_JOB_CACHE[url] = {"postedOn": "Posted 2 days ago"}
+        try:
+            self.assertEqual(
+                scraper.data_pubblicazione_workday(url),
+                scraper.normalizza_data("Posted 2 days ago"),
+            )
+        finally:
+            scraper.WORKDAY_JOB_CACHE.pop(url, None)
+
     def test_parser_xml_sitemap_deel_con_namespace(self):
         xml = b'''<?xml version="1.0" encoding="UTF-8"?>
         <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
