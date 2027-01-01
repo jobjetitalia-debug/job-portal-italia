@@ -910,7 +910,7 @@ def is_job_detail_url(url):
                         "role", "roles", "vacancy", "vacancies", "opportunities"}
            for segmento in segmenti[:-1]):
         return True
-    if "career" in segmenti[:-1] and len(segmenti) >= 2:
+    if any(segmento in {"career", "careers"} for segmento in segmenti[:-1]) and len(segmenti) >= 2:
         return True
 
     query = parsed.query.lower()
@@ -1224,8 +1224,9 @@ def recupera_dati_annuncio_workday(url):
             "Titolo": cached.get("title"),
             "Località": locations,
             "Data pubblicazione": cached.get("postedOn") or cached.get("postedDate"),
+            "Tipo impiego": cached.get("employmentType") or cached.get("timeType"),
             "Dettagli": "; ".join(dettagli),
-            "ID annuncio": cached.get("bulletFields") and cached.get("jobPostingId"),
+            "ID annuncio": cached.get("jobPostingId"),
         }
         testo_board = "\n".join(f"{k}: {v}" for k, v in campi_board.items() if v not in (None, ""))
         if len(testo_board) >= 60:
