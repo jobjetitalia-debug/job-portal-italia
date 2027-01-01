@@ -27,6 +27,8 @@ from pydantic import BaseModel, Field
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 MAX_OFFERTE = int(os.getenv("MAX_OFFERTE_PER_AZIENDA", "10"))
+# Analizza più candidati per trovare offerte europee oltre i primi risultati.
+MAX_CANDIDATI_PER_AZIENDA = max(MAX_OFFERTE * 5, 25)
 TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "20"))
 PAUSA = float(os.getenv("PAUSA_RICHIESTE", "0.5"))
 
@@ -766,7 +768,7 @@ def scopri_link_offerte(base_url, html):
                     ):
                         visti_api.add(job_url)
                         risultati.append(pulisci_url(job_url))
-                    if len(risultati) >= MAX_OFFERTE:
+                    if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
                         break
                 if risultati:
                     log.info(
@@ -787,7 +789,7 @@ def scopri_link_offerte(base_url, html):
                 )
             break
 
-    candidati = list(link_jsonld[:MAX_OFFERTE])
+    candidati = list(link_jsonld[:MAX_CANDIDATI_PER_AZIENDA])
     visti = set(candidati)
 
     for link in soup.find_all("a", href=True):
@@ -864,7 +866,7 @@ def scopri_link_offerte(base_url, html):
             visti.add(url)
             candidati.append(url)
 
-        if len(candidati) >= MAX_OFFERTE:
+        if len(candidati) >= MAX_CANDIDATI_PER_AZIENDA:
             break
 
     return candidati
@@ -1475,10 +1477,20 @@ def main():
             len(link_offerte),
         )
 
+        offerte_valide_azienda = 0
+
         for numero, url in enumerate(
             link_offerte,
             start=1,
         ):
+
+            if offerte_valide_azienda >= MAX_OFFERTE:
+                log.info(
+                    "%s: raggiunto il limite di %s offerte europee valide",
+                    azienda,
+                    MAX_OFFERTE,
+                )
+                break
 
             log.info(
                 "Annuncio %s/%s: %s",
@@ -1553,6 +1565,7 @@ def main():
             }
 
             risultati.append(risultato)
+            offerte_valide_azienda += 1
 
             log.info(
                 "OFFERTA VALIDA | %s | %s | %s | %s",
