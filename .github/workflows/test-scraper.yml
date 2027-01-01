@@ -51,7 +51,7 @@ jobs:
             exit 1
           fi
 
-      - name: Prepara test limitato a quattro aziende
+      - name: Prepara test limitato a cinque aziende
         run: |
           python - <<'PY'
           import csv
@@ -71,7 +71,7 @@ jobs:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
 
           selezionate = []
-          for nome in ("Satispay", "Revolut", "SAP Italia", "Bending Spoons"):
+          for nome in ("Satispay", "Revolut", "SAP Italia", "Bending Spoons", "Zalando"):
               trovata = next(
                   (r for r in righe
                    if (r.get("azienda") or "").strip().casefold() == nome.casefold()),
