@@ -337,6 +337,44 @@ def hash_contenuto_offerta(azienda, industry, paese, testo):
     return hashlib.sha256(base.encode("utf-8")).hexdigest()
 
 
+PAESI_EXTRA_EUROPEI = {
+    "saudi arabia", "arabia saudita", "chile", "cile", "china", "cina",
+    "brazil", "brasile", "united states", "usa", "u.s.a.", "canada",
+    "india", "singapore", "japan", "giappone", "south korea", "corea del sud",
+    "united arab emirates", "uae", "emirati arabi uniti", "qatar",
+    "kuwait", "mexico", "messico", "argentina", "colombia", "peru",
+    "australia", "new zealand", "nuova zelanda", "south africa", "sudafrica",
+    "egypt", "egitto", "morocco", "marocco", "israel", "israele",
+}
+CITTA_EXTRA_EUROPA = {
+    "riyadh": "Saudi Arabia",
+    "santiago": "Chile",
+    "dalian": "China",
+    "sao leopoldo": "Brazil",
+}
+
+
+def workday_localita_fuori_europa(url):
+    """True solo quando i metadati Workday indicano con chiarezza una sede extraeuropea."""
+    cached = WORKDAY_JOB_CACHE.get(pulisci_url(url), {})
+    localita = " ".join(str(cached.get(k) or "") for k in (
+        "locationsText", "location", "locations"
+    )).casefold()
+    path = urlparse(url).path.casefold()
+    if not localita:
+        localita = path.replace("-", " ").replace("/", " ")
+
+    # Una località europea esplicita prevale: non scartare ruoli multi-sede.
+    if any(paese in localita for paese in PAESI_EUROPEI):
+        return False
+    if any(paese in localita for paese in PAESI_EXTRA_EUROPEI):
+        return True
+    for citta, paese in CITTA_EXTRA_EUROPA.items():
+        if re.search(r"\b" + re.escape(citta) + r"\b", localita):
+            return True
+    return False
+
+
 def normalizza_data(valore):
     valore = normalizza_testo(valore)
     if not valore:
@@ -2025,6 +2063,13 @@ def main():
                     len(testo or ""),
                     url,
                 )
+                continue
+
+            # Workday espone già la sede nell'API del board: escludi in modo
+            # deterministico le posizioni chiaramente extraeuropee prima di Gemini.
+            if is_workday and workday_localita_fuori_europa(url):
+                pagine_scartate += 1
+                log.info("Workday escluso prima di Gemini: sede extraeuropea | %s", url)
                 continue
 
             pagine_analizzate += 1
