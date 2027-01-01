@@ -1151,7 +1151,8 @@ def chiama_gemini(client, prompt, tentativi=4):
     if CLIENT_GEMINI_ATTIVO is not None:
         client = CLIENT_GEMINI_ATTIVO
 
-    for numero in range(tentativi):
+    numero = 0
+    while numero < tentativi:
 
         try:
             # Limita il ritmo delle chiamate per restare sotto la quota
@@ -1274,6 +1275,7 @@ def chiama_gemini(client, prompt, tentativi=4):
                 attesa,
             )
             time.sleep(attesa)
+            numero += 1
 
     raise ErroreGemini("Classificazione Gemini fallita")
 
