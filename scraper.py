@@ -867,6 +867,48 @@ def estrai_url_jobposting_jsonld(base_url, html):
     return risultati
 
 
+def is_job_detail_url(url):
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    path = parsed.path.rstrip("/").lower()
+    segmenti = [parte for parte in path.split("/") if parte]
+    if not segmenti:
+        return False
+
+    contenitori = {
+        "jobs", "job", "careers", "career", "positions", "position",
+        "openings", "opening", "roles", "role", "vacancies", "vacancy",
+        "opportunities",
+    }
+    if path in {"/jobs", "/job", "/careers", "/career", "/positions", "/openings", "/roles"}:
+        return False
+
+    # Board ATS con URL individuali senza la parola /job/ nel percorso.
+    if "jobs.ashbyhq.com" in host:
+        return len(segmenti) >= 2 and segmenti[-1] not in contenitori
+    if "jobs.lever.co" in host or "hire.trakstar.com" in host:
+        return len(segmenti) >= 2 and segmenti[-1] not in contenitori
+    if "boards.greenhouse.io" in host:
+        return "jobs" in segmenti and segmenti[-1] not in contenitori
+    if "myworkdayjobs.com" in host:
+        return "job" in segmenti and segmenti[-1] != "job"
+    if "jobs.deel.com" in host:
+        return "job-details" in segmenti
+
+    # Esclude le pagine contenitore, i filtri e le landing Careers.
+    if segmenti[-1] in contenitori:
+        return False
+    if any(segmento in {"job", "jobs", "position", "positions", "opening", "openings",
+                        "role", "roles", "vacancy", "vacancies", "opportunities"}
+           for segmento in segmenti[:-1]):
+        return True
+    if "career" in segmenti[:-1] and len(segmenti) >= 2:
+        return True
+
+    query = parsed.query.lower()
+    return any(chiave in query for chiave in ("jobid=", "job_id=", "gh_jid=", "requisitionid="))
+
+
 def scopri_link_offerte(base_url, html):
 
     if not html:
@@ -983,21 +1025,9 @@ def scopri_link_offerte(base_url, html):
         if any(parola in lower for parola in PAROLE_ESCLUSE):
             continue
 
-        # Scarta pagine contenitore e filtri, non annunci.
-        if path in {
-            "/jobs",
-            "/en/jobs",
-            "/job-areas",
-            "/en/job-areas",
-            "/saved-jobs",
-            "/en/jobs/saved-jobs",
-        }:
-            continue
-
-        if parsed.query and any(
-            key in parsed.query.lower()
-            for key in ("departmentid=", "experience=", "location=")
-        ) and path.endswith("/jobs"):
+        # Scarta pagine contenitore, filtri e landing Careers:
+        # l'URL deve identificare una posizione specifica.
+        if not is_job_detail_url(url):
             continue
 
         if any(
@@ -1013,24 +1043,7 @@ def scopri_link_offerte(base_url, html):
         ):
             continue
 
-        testo_link = link.get_text(" ", strip=True).lower()
-        riconoscibile = (
-            any(parola in lower for parola in PAROLE_JOB)
-            or any(
-                parola in testo_link
-                for parola in (
-                    "apply",
-                    "view job",
-                    "view position",
-                    "candidati",
-                    "scopri la posizione",
-                    "visualizza offerta",
-                    "job description",
-                    "see details",
-                    "read more",
-                )
-            )
-        )
+        riconoscibile = is_job_detail_url(url)
 
         if riconoscibile and url not in visti:
             visti.add(url)
