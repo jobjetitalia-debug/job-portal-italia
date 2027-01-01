@@ -1509,6 +1509,10 @@ def scopri_link_offerte_phenom(base_url, html):
                             f'/jobs/{job_id}-{_phenom_slug(titolo)}',
                         )
                     )
+                elif job_id and "careers.cisco.com" in config["host"]:
+                    job_url = pulisci_url(
+                        urljoin(base_url, f"/global/en/job/{job_id}")
+                    )
                 else:
                     continue
 
