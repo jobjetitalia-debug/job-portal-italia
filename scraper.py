@@ -375,10 +375,29 @@ def workday_localita_fuori_europa(url):
     return False
 
 
-def normalizza_data(valore):
+def normalizza_data(valore, oggi=None):
     valore = normalizza_testo(valore)
     if not valore:
         return ""
+
+    riferimento = oggi or datetime.now(timezone.utc).date()
+    testo = valore.casefold().strip()
+
+    if testo in {"today", "posted today", "oggi", "pubblicato oggi"}:
+        return riferimento.isoformat()
+    if testo in {"yesterday", "posted yesterday", "ieri", "pubblicato ieri"}:
+        return (riferimento - timedelta(days=1)).isoformat()
+
+    relativo = re.search(
+        r"(?:posted\s+)?(\d+)\s+(day|days|week|weeks|month|months)\s+ago",
+        testo,
+    )
+    if relativo:
+        numero = int(relativo.group(1))
+        unita = relativo.group(2)
+        giorni = numero * (7 if unita.startswith("week") else 30 if unita.startswith("month") else 1)
+        return (riferimento - timedelta(days=giorni)).isoformat()
+
     try:
         return datetime.fromisoformat(valore.replace("Z", "+00:00")).date().isoformat()
     except ValueError:
