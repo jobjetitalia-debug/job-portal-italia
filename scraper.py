@@ -45,6 +45,7 @@ WORKDAY_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
+DATABASE_FILE = Path("data/database_offerte.csv")
 SCARTI_CACHE_FILE = Path("data/classificazioni_scartate.json")
 CACHE_VALIDE_FILE = Path("data/classificazioni_valide.json")
 LOG_FILE = Path("data/scraper.log")
@@ -2004,6 +2005,48 @@ def salva_csv(risultati):
         writer.writerows(risultati)
 
 
+def leggi_database_storico():
+    """Carica lo storico cumulativo, indicizzato per URL canonico."""
+    if not DATABASE_FILE.exists():
+        return {}
+    archivio = {}
+    try:
+        with DATABASE_FILE.open("r", encoding="utf-8-sig", newline="") as file:
+            for row in csv.DictReader(file):
+                url = pulisci_url(row.get("url_annuncio") or "")
+                if url:
+                    archivio[url] = row
+    except (OSError, csv.Error) as exc:
+        log.warning("Database storico non leggibile: %s", exc)
+    return archivio
+
+
+def aggiorna_database_storico(risultati_correnti):
+    """Aggiorna lo storico senza cancellare annunci non osservati in questo run."""
+    archivio = leggi_database_storico()
+    for riga in archivio.values():
+        riga["presente_ultima_scansione"] = "NO"
+
+    for riga in risultati_correnti:
+        url = pulisci_url(riga.get("url_annuncio") or "")
+        if not url:
+            continue
+        aggiornata = dict(archivio.get(url, {}))
+        aggiornata.update(riga)
+        aggiornata["presente_ultima_scansione"] = "SI"
+        archivio[url] = aggiornata
+
+    DATABASE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    campi = CAMPI_CSV + ["presente_ultima_scansione"]
+    temporaneo = DATABASE_FILE.with_suffix(".csv.tmp")
+    with temporaneo.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=campi, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(archivio.values())
+    temporaneo.replace(DATABASE_FILE)
+    return len(archivio)
+
+
 # ============================================================
 # MAIN
 # ============================================================
@@ -2341,6 +2384,8 @@ def main():
         )
 
     salva_csv(risultati_finali)
+    totale_storico = aggiorna_database_storico(risultati_finali)
+    log.info("Database storico aggiornato: %s offerte uniche", totale_storico)
     # La cache positiva è separata dal CSV corrente: un problema temporaneo
     # nel recupero di un board non deve cancellare la classificazione storica.
     cache_valide_aggiornata = dict(cache_precedente)
