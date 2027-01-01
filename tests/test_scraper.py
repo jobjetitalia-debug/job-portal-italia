@@ -154,6 +154,34 @@ class TestCacheClassificazioni(unittest.TestCase):
                 self.assertEqual(scraper.leggi_cache_scartate(), {})
 
 
+    def test_cache_valide_salvata_e_riutilizzata(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as cartella:
+            percorso = Path(cartella) / "classificazioni_valide.json"
+            dati = {
+                "https://example.com/jobs/123": {
+                    "hash_contenuto": "b" * 64,
+                    "titolo_offerta": "Software Engineer",
+                    "azienda": "Example",
+                }
+            }
+            with patch.object(scraper, "CACHE_VALIDE_FILE", percorso):
+                scraper.salva_cache_classificazioni_valide(dati)
+                self.assertEqual(scraper.leggi_cache_classificazioni_valide(), dati)
+
+    def test_cache_valide_non_valida_viene_ignorata(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as cartella:
+            percorso = Path(cartella) / "classificazioni_valide.json"
+            percorso.write_text("{json non valido", encoding="utf-8")
+            with patch.object(scraper, "CACHE_VALIDE_FILE", percorso):
+                self.assertEqual(scraper.leggi_cache_classificazioni_valide(), {})
+
+
 class TestRetribuzione(unittest.TestCase):
     def test_importi_europei(self):
         self.assertEqual(scraper.converti_importo("25.000"), 25000)
