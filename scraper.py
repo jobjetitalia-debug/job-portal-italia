@@ -42,6 +42,7 @@ CLIENT_GEMINI_ATTIVO = None
 CLIENT_GEMINI_RISERVA = None
 ASHBY_JOB_CACHE = {}
 WORKDAY_JOB_CACHE = {}
+GREENHOUSE_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -972,6 +973,7 @@ def is_job_detail_url(url):
         "locations", "our-team", "diversity", "inclusion", "students",
         "graduates", "events", "interview-process", "hiring-process",
         "recruitment-process", "how-we-hire", "working-here",
+        "home", "teams", "being-enel", "jobopenings", "searchjobs", "jobsearch",
     }
     if segmenti[-1] in pagine_informative:
         return False
@@ -1010,7 +1012,81 @@ def is_job_detail_url(url):
     return any(chiave in query for chiave in ("jobid=", "job_id=", "gh_jid=", "requisitionid="))
 
 
+def scopri_link_offerte_greenhouse(base_url):
+    """
+    Recupera le offerte Datadog dal job board pubblico Greenhouse.
+    Il sito Datadog usa URL di dettaglio proprietari (/detail/{id}/),
+    ma il feed pubblico Greenhouse fornisce ID, sede e descrizione.
+    """
+    host = urlparse(base_url).netloc.lower()
+    if host not in {"careers.datadoghq.com", "www.careers.datadoghq.com"}:
+        return []
+
+    api_url = "https://boards-api.greenhouse.io/v1/boards/datadog/jobs?content=true"
+    try:
+        response = SESSION.get(
+            api_url,
+            timeout=TIMEOUT,
+            headers={"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+        jobs = payload.get("jobs") or []
+        risultati = []
+        for job in jobs:
+            job_id = str(job.get("id") or "").strip()
+            if not job_id:
+                continue
+            url = f"https://careers.datadoghq.com/detail/{job_id}/?gh_jid={job_id}"
+            url = pulisci_url(url)
+            GREENHOUSE_JOB_CACHE[url] = job
+            risultati.append(url)
+            if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                break
+        log.info("Greenhouse API Datadog: %s annunci individuali individuati", len(risultati))
+        return risultati
+    except (requests.RequestException, ValueError, AttributeError) as exc:
+        log.warning("Greenhouse API Datadog non disponibile: %s", exc)
+        return []
+
+
+def recupera_dati_annuncio_greenhouse(url):
+    """Converte i dati pubblici Greenhouse in testo per la classificazione."""
+    job = GREENHOUSE_JOB_CACHE.get(pulisci_url(url))
+    if not job:
+        return ""
+    location = job.get("location") or {}
+    if isinstance(location, dict):
+        location = location.get("name") or ""
+    departments = job.get("departments") or []
+    offices = job.get("offices") or []
+    descrizione = job.get("content") or ""
+    descrizione = BeautifulSoup(str(descrizione), "html.parser").get_text(" ", strip=True)
+    righe = [
+        "Titolo: " + str(job.get("title") or ""),
+        "Località: " + str(location),
+        "Dipartimenti: " + ", ".join(
+            str(x.get("name") or "") for x in departments if isinstance(x, dict)
+        ),
+        "Uffici: " + ", ".join(
+            str(x.get("name") or "") for x in offices if isinstance(x, dict)
+        ),
+        "Data aggiornamento: " + str(job.get("updated_at") or ""),
+        "Descrizione: " + descrizione,
+    ]
+    testo = "\\n".join(riga for riga in righe if not riga.endswith(": "))
+    if len(testo) < 80:
+        log.warning("Greenhouse: contenuto insufficiente per %s", url)
+        return ""
+    log.info("Greenhouse metadata recuperati | titolo=%s | testo=%s caratteri", job.get("title", ""), len(testo))
+    return testo
+
+
 def scopri_link_offerte(base_url, html):
+
+    link_greenhouse = scopri_link_offerte_greenhouse(base_url)
+    if link_greenhouse:
+        return link_greenhouse
 
     link_deel = scopri_link_offerte_deel(base_url)
     if not link_deel and html:
@@ -2223,6 +2299,9 @@ def main():
             elif "jobs.deel.com" in host_annuncio:
                 html = None
                 testo = recupera_dati_annuncio_deel(url)
+            elif "careers.datadoghq.com" in host_annuncio and "/detail/" in urlparse(url).path.lower():
+                html = None
+                testo = recupera_dati_annuncio_greenhouse(url)
             else:
                 html, testo = scarica_pagina(url)
 
