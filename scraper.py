@@ -1,3 +1,4 @@
+
 import csv
 import hashlib
 import json
@@ -11,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urljoin, urlparse, urldefrag
 
+import certifi
 import requests
 from bs4 import BeautifulSoup
 from google import genai
@@ -63,6 +65,131 @@ CAMPI_CSV = [
 
 
 # ============================================================
+# PAESI EUROPEI
+# ============================================================
+
+PAESI_EUROPEI = {
+    "albania",
+    "andorra",
+    "austria",
+    "belarus",
+    "bielorussia",
+    "belgio",
+    "belgium",
+    "bosnia",
+    "bosnia ed erzegovina",
+    "bosnia and herzegovina",
+    "bulgaria",
+    "croazia",
+    "croatia",
+    "cipro",
+    "cyprus",
+    "repubblica ceca",
+    "czech republic",
+    "czechia",
+    "danimarca",
+    "denmark",
+    "estonia",
+    "finlandia",
+    "finland",
+    "francia",
+    "france",
+    "germania",
+    "germany",
+    "grecia",
+    "greece",
+    "ungheria",
+    "hungary",
+    "islanda",
+    "iceland",
+    "irlanda",
+    "ireland",
+    "italia",
+    "italy",
+    "kosovo",
+    "lettonia",
+    "latvia",
+    "liechtenstein",
+    "lituania",
+    "lithuania",
+    "lussemburgo",
+    "luxembourg",
+    "malta",
+    "moldavia",
+    "moldova",
+    "monaco",
+    "montenegro",
+    "paesi bassi",
+    "olanda",
+    "netherlands",
+    "north macedonia",
+    "macedonia del nord",
+    "norvegia",
+    "norway",
+    "polonia",
+    "poland",
+    "portogallo",
+    "portugal",
+    "romania",
+    "russia",
+    "san marino",
+    "serbia",
+    "slovacchia",
+    "slovakia",
+    "slovenia",
+    "spagna",
+    "spain",
+    "svezia",
+    "sweden",
+    "svizzera",
+    "switzerland",
+    "turchia",
+    "turkey",
+    "ucraina",
+    "ukraine",
+    "regno unito",
+    "united kingdom",
+    "uk",
+    "gran bretagna",
+    "great britain",
+    "vaticano",
+    "vatican city",
+    "georgia",
+}
+
+
+def normalizza_paese(paese):
+    paese = unicodedata.normalize("NFKD", paese or "")
+    paese = "".join(
+        carattere
+        for carattere in paese
+        if not unicodedata.combining(carattere)
+    )
+
+    paese = paese.lower().strip()
+    paese = re.sub(r"\s+", " ", paese)
+
+    return paese
+
+
+def paese_europeo(paese):
+    """
+    Accetta esclusivamente un Paese riconosciuto
+    nell'elenco europeo.
+
+    Non considera 'Europa', 'Worldwide' o 'Remote'
+    come Paesi verificati.
+    """
+
+    paese = normalizza_paese(paese)
+
+    if not paese:
+        return False
+
+    return paese in PAESI_EUROPEI
+
+
+# ============================================================
 # LOGGING
 # ============================================================
 
@@ -93,6 +220,7 @@ class ErroreGemini(RuntimeError):
 # ============================================================
 
 class OffertaClassificata(BaseModel):
+
     is_job_offer: bool = Field(
         description="True solo per una posizione lavorativa concreta."
     )
@@ -121,7 +249,7 @@ class OffertaClassificata(BaseModel):
 
 
 # ============================================================
-# NORMALIZZAZIONE
+# NORMALIZZAZIONE TESTO E URL
 # ============================================================
 
 def normalizza_testo(testo):
@@ -143,17 +271,22 @@ def id_stabile(url):
 
 
 # ============================================================
-# HTTP
+# HTTP E CERTIFICATI SSL
 # ============================================================
 
 SESSION = requests.Session()
 SESSION.headers.update(HEADERS)
 
+# Mantiene attiva la verifica SSL utilizzando il bundle CA.
+SESSION.verify = certifi.where()
+
 
 def scarica_pagina(url):
+
     ultimo_errore = None
 
     for tentativo in range(3):
+
         try:
             response = SESSION.get(
                 url,
@@ -170,6 +303,7 @@ def scarica_pagina(url):
                 return None, None
 
             if response.status_code == 429:
+
                 attesa = 10 * (tentativo + 1)
 
                 log.warning(
@@ -184,6 +318,7 @@ def scarica_pagina(url):
             response.raise_for_status()
 
             html = response.text
+
             soup = BeautifulSoup(html, "html.parser")
 
             for tag in soup([
@@ -205,6 +340,7 @@ def scarica_pagina(url):
             return html, testo
 
         except requests.RequestException as exc:
+
             ultimo_errore = exc
 
             log.warning(
@@ -229,6 +365,7 @@ def scarica_pagina(url):
 # ============================================================
 
 def estrai_data_pubblicazione(html):
+
     if not html:
         return ""
 
@@ -242,37 +379,57 @@ def estrai_data_pubblicazione(html):
     ]
 
     for tag, attrs in selettori:
+
         elemento = soup.find(tag, attrs=attrs)
 
         if elemento:
+
             valore = elemento.get("content", "")
 
             if valore:
+
                 try:
                     data = datetime.fromisoformat(
                         valore.replace("Z", "+00:00")
                     )
+
                     return data.date().isoformat()
+
                 except ValueError:
                     pass
 
     def cerca_jobposting(elemento):
+
         if isinstance(elemento, list):
+
             for item in elemento:
+
                 risultato = cerca_jobposting(item)
+
                 if risultato:
                     return risultato
 
         if isinstance(elemento, dict):
+
             tipo = elemento.get("@type", [])
 
             if isinstance(tipo, str):
                 tipo = [tipo]
 
-            if "JobPosting" in tipo and elemento.get("datePosted"):
+            if (
+                "JobPosting" in tipo
+                and elemento.get("datePosted")
+            ):
                 return str(elemento["datePosted"])[:10]
 
-            return cerca_jobposting(elemento.get("@graph", []))
+            for valore in elemento.values():
+
+                if isinstance(valore, (dict, list)):
+
+                    risultato = cerca_jobposting(valore)
+
+                    if risultato:
+                        return risultato
 
         return ""
 
@@ -280,8 +437,13 @@ def estrai_data_pubblicazione(html):
         "script",
         type="application/ld+json",
     ):
+
         try:
-            dati = json.loads(script.string or script.get_text())
+
+            dati = json.loads(
+                script.string or script.get_text()
+            )
+
             risultato = cerca_jobposting(dati)
 
             if risultato:
@@ -298,6 +460,7 @@ def estrai_data_pubblicazione(html):
 # ============================================================
 
 def converti_importo(numero):
+
     numero = str(numero).strip().replace(" ", "")
 
     if not numero:
@@ -309,26 +472,32 @@ def converti_importo(numero):
         return None
 
     if "." in numero and "," in numero:
+
         if numero.rfind(",") > numero.rfind("."):
             numero = numero.replace(".", "").replace(",", ".")
+
         else:
             numero = numero.replace(",", "")
 
     elif "." in numero:
+
         parti = numero.split(".")
 
         if len(parti[-1]) == 3:
             numero = "".join(parti)
 
     elif "," in numero:
+
         parti = numero.split(",")
 
         if len(parti[-1]) == 3:
             numero = "".join(parti)
+
         else:
             numero = numero.replace(",", ".")
 
     try:
+
         valore = float(numero)
 
         if valore < 1000:
@@ -341,9 +510,11 @@ def converti_importo(numero):
 
 
 def estrai_ral_regex(testo):
+
     testo = normalizza_testo(testo).lower()
 
     # Intervalli espressi in migliaia.
+
     match = re.search(
         r"(\d{2,3}(?:[.,]\d+)?)\s*k\s*[-–]\s*"
         r"(\d{2,3}(?:[.,]\d+)?)\s*k",
@@ -351,11 +522,19 @@ def estrai_ral_regex(testo):
     )
 
     if match:
-        minimo = int(float(match.group(1).replace(",", ".")) * 1000)
-        massimo = int(float(match.group(2).replace(",", ".")) * 1000)
+
+        minimo = int(
+            float(match.group(1).replace(",", ".")) * 1000
+        )
+
+        massimo = int(
+            float(match.group(2).replace(",", ".")) * 1000
+        )
+
         return minimo, massimo
 
     # Intervalli in euro con indicazione retributiva.
+
     match = re.search(
         r"(?:ral|salary|gross|stipendio|compenso|retribuzione)"
         r".{0,100}?"
@@ -366,13 +545,15 @@ def estrai_ral_regex(testo):
     )
 
     if match:
+
         minimo = converti_importo(match.group(1))
         massimo = converti_importo(match.group(2))
 
         if minimo and massimo:
             return minimo, massimo
 
-    # Mensile convertibile solo se è indicato il numero di mensilità.
+    # Mensile convertibile solo se sono indicate le mensilità.
+
     match = re.search(
         r"(\d{1,2}(?:[.,]\d{3})*)\s*€?\s*"
         r"(?:euro)?\s*(?:al mese|/mese|mensili|monthly)"
@@ -382,12 +563,14 @@ def estrai_ral_regex(testo):
     )
 
     if match:
+
         importo = converti_importo(match.group(1))
 
         if importo:
             return importo * int(match.group(2)), None
 
     # RAL annuale esplicita.
+
     match = re.search(
         r"(?:ral|salary|gross salary|annual salary|"
         r"stipendio annuo lordo|retribuzione annua lorda|"
@@ -399,6 +582,7 @@ def estrai_ral_regex(testo):
     )
 
     if match:
+
         importo = converti_importo(match.group(1))
 
         if importo:
@@ -408,6 +592,7 @@ def estrai_ral_regex(testo):
 
 
 def calcola_fascia_ral(minimo, massimo):
+
     valore = massimo if massimo is not None else minimo
 
     if valore is None:
@@ -469,6 +654,7 @@ PAROLE_ESCLUSE = (
 
 
 def scopri_link_offerte(base_url, html):
+
     if not html:
         return []
 
@@ -478,6 +664,7 @@ def scopri_link_offerte(base_url, html):
     visti = set()
 
     for link in soup.find_all("a", href=True):
+
         href = link["href"].strip()
 
         if not href or href.startswith(
@@ -486,6 +673,7 @@ def scopri_link_offerte(base_url, html):
             continue
 
         url = pulisci_url(urljoin(base_url, href))
+
         parsed = urlparse(url)
 
         if parsed.scheme not in ("http", "https"):
@@ -498,11 +686,21 @@ def scopri_link_offerte(base_url, html):
 
         if any(
             lower.endswith(ext)
-            for ext in (".pdf", ".jpg", ".png", ".css", ".js", ".zip")
+            for ext in (
+                ".pdf",
+                ".jpg",
+                ".png",
+                ".css",
+                ".js",
+                ".zip",
+            )
         ):
             continue
 
-        testo_link = link.get_text(" ", strip=True).lower()
+        testo_link = link.get_text(
+            " ",
+            strip=True,
+        ).lower()
 
         riconoscibile = (
             any(parola in lower for parola in PAROLE_JOB)
@@ -516,11 +714,14 @@ def scopri_link_offerte(base_url, html):
                     "scopri la posizione",
                     "visualizza offerta",
                     "job description",
+                    "see details",
+                    "read more",
                 )
             )
         )
 
         if riconoscibile and url not in visti:
+
             visti.add(url)
             candidati.append(url)
 
@@ -535,8 +736,11 @@ def scopri_link_offerte(base_url, html):
 # ============================================================
 
 def chiama_gemini(client, prompt, tentativi=3):
+
     for numero in range(tentativi):
+
         try:
+
             response = client.models.generate_content(
                 model=MODEL,
                 contents=prompt,
@@ -555,9 +759,9 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
         except Exception as exc:
+
             messaggio = str(exc).lower()
 
-            # Errori permanenti: non consumare tempo con altri tentativi.
             permanenti = (
                 "404",
                 "not_found",
@@ -569,6 +773,7 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
             if any(x in messaggio for x in permanenti):
+
                 raise ErroreGemini(
                     f"Errore Gemini non recuperabile: {exc}"
                 ) from exc
@@ -587,6 +792,7 @@ def chiama_gemini(client, prompt, tentativi=3):
             )
 
             if not retry or numero == tentativi - 1:
+
                 raise ErroreGemini(
                     f"Errore Gemini: {exc}"
                 ) from exc
@@ -605,6 +811,7 @@ def chiama_gemini(client, prompt, tentativi=3):
 
 
 def verifica_gemini(client):
+
     log.info("Verifica connessione Gemini: %s", MODEL)
 
     prompt = """
@@ -613,12 +820,14 @@ Rispondi esclusivamente con JSON valido:
 """
 
     try:
+
         client.models.generate_content(
             model=MODEL,
             contents=prompt,
         )
 
     except Exception as exc:
+
         raise ErroreGemini(
             f"Test iniziale Gemini fallito per {MODEL}: {exc}"
         ) from exc
@@ -638,19 +847,20 @@ def classifica_offerta(
     url,
     testo,
 ):
+
     testo = testo[:18000]
 
     ral_min, ral_max = estrai_ral_regex(testo)
 
     prompt = f"""
 Sei un classificatore professionale di annunci di lavoro
-per il portale italiano JobJet Italia.
+per il portale JobJet Italia.
 
-Devi analizzare la pagina e restituire i campi richiesti.
+Il portale pubblica esclusivamente offerte riferite
+al mercato europeo.
 
-IMPORTANTE:
-is_job_offer deve essere true SOLO se la pagina descrive
-una posizione lavorativa concreta e identificabile.
+IMPORTANTE: is_job_offer deve essere true SOLO se la pagina
+descrive una posizione lavorativa concreta e identificabile.
 
 Restituisci false per:
 - pagine generiche Careers;
@@ -659,7 +869,21 @@ Restituisci false per:
 - pagine commerciali;
 - login e registrazioni;
 - pagine di ricerca senza un annuncio;
-- pagine informative.
+- pagine informative;
+- posizioni destinate esclusivamente a mercati extraeuropei.
+
+CONTROLLO GEOGRAFICO:
+- Identifica il Paese effettivo in cui si svolge il lavoro.
+- Non confondere la sede centrale dell'azienda con il Paese
+  della posizione lavorativa.
+- Per un lavoro remoto, indica il Paese europeo in cui
+  il candidato deve poter risiedere o lavorare.
+- Se il testo dice solo "Europe", "Worldwide" o "Remote"
+  senza identificare un Paese europeo verificabile,
+  non considerare verificata la località.
+- Non inventare il Paese.
+- Non considerare europea un'offerta solo perché la pagina
+  è scritta in inglese.
 
 MODALITA':
 - Remoto
@@ -709,8 +933,8 @@ Inserisci la data di pubblicazione solo se presente.
 Non usare la data odierna.
 
 AZIENDA: {azienda}
+PAESE SEDE AZIENDALE: {paese_default}
 SETTORE AZIENDALE: {industry_default}
-PAESE INDICATIVO: {paese_default}
 URL: {url}
 
 TESTO ANNUNCIO:
@@ -722,15 +946,48 @@ TESTO ANNUNCIO:
     risultato = chiama_gemini(client, prompt)
 
     if not risultato.is_job_offer:
-        log.info("Pagina scartata: non è un annuncio | %s", url)
+
+        log.info(
+            "Pagina scartata: non è un annuncio | %s",
+            url,
+        )
+
         return None
 
-    titolo = normalizza_testo(risultato.titolo_offerta)
+    # Il Paese della sede aziendale deve essere europeo.
+    if not paese_europeo(paese_default):
+
+        log.warning(
+            "AZIENDA ESCLUSA: sede non verificata o extraeuropea "
+            "| %s | Paese: %s",
+            azienda,
+            paese_default,
+        )
+
+        return None
+
+    # Anche il Paese della posizione deve essere europeo.
+    if not paese_europeo(risultato.stato_paese):
+
+        log.warning(
+            "OFFERTA ESCLUSA: Paese non europeo o non verificato "
+            "| %s | Paese: %s | %s",
+            azienda,
+            risultato.stato_paese,
+            url,
+        )
+
+        return None
+
+    titolo = normalizza_testo(
+        risultato.titolo_offerta
+    )
 
     if len(titolo) < 3:
         return None
 
     if ral_min is None and ral_max is None:
+
         ral_min = risultato.ral_min_eur
         ral_max = risultato.ral_max_eur
 
@@ -750,17 +1007,31 @@ TESTO ANNUNCIO:
     return {
         "azienda": azienda,
         "titolo_offerta": titolo,
-        "stato_paese": risultato.stato_paese or paese_default,
+        "stato_paese": risultato.stato_paese,
         "citta": risultato.citta or "",
         "modalita_lavoro": modalita,
-        "industry": risultato.industry or industry_default,
-        "dipartimento": risultato.dipartimento or "Altro / Non specificato",
-        "livello_seniority": risultato.livello_seniority or "",
-        "tipo_contratto": risultato.tipo_contratto or "",
+        "industry": (
+            risultato.industry or industry_default
+        ),
+        "dipartimento": (
+            risultato.dipartimento
+            or "Altro / Non specificato"
+        ),
+        "livello_seniority": (
+            risultato.livello_seniority or ""
+        ),
+        "tipo_contratto": (
+            risultato.tipo_contratto or ""
+        ),
         "ral_min_eur": ral_min or "",
         "ral_max_eur": ral_max or "",
-        "ral_fascia": calcola_fascia_ral(ral_min, ral_max),
-        "data_pubblicazione": risultato.data_pubblicazione or "",
+        "ral_fascia": calcola_fascia_ral(
+            ral_min,
+            ral_max,
+        ),
+        "data_pubblicazione": (
+            risultato.data_pubblicazione or ""
+        ),
         "url_annuncio": url,
     }
 
@@ -770,14 +1041,17 @@ TESTO ANNUNCIO:
 # ============================================================
 
 def leggi_aziende(path):
+
     with path.open(
         "r",
         encoding="utf-8-sig",
         newline="",
     ) as file:
+
         reader = csv.DictReader(file)
 
         if not reader.fieldnames:
+
             raise ValueError(
                 "aziende_target.csv non contiene intestazioni"
             )
@@ -785,8 +1059,11 @@ def leggi_aziende(path):
         aziende = []
 
         for row in reader:
+
             aziende.append({
-                (k or "").strip().lower(): (v or "").strip()
+                (k or "").strip().lower(): (
+                    v or ""
+                ).strip()
                 for k, v in row.items()
             })
 
@@ -798,13 +1075,18 @@ def leggi_aziende(path):
 # ============================================================
 
 def salva_csv(risultati):
-    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    OUTPUT_FILE.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
 
     with OUTPUT_FILE.open(
         "w",
         encoding="utf-8-sig",
         newline="",
     ) as file:
+
         writer = csv.DictWriter(
             file,
             fieldnames=CAMPI_CSV,
@@ -820,9 +1102,11 @@ def salva_csv(risultati):
 # ============================================================
 
 def main():
+
     api_key = os.getenv("GEMINI_API_KEY")
 
     if not api_key:
+
         raise RuntimeError(
             "GEMINI_API_KEY non configurata nei Secrets GitHub"
         )
@@ -830,9 +1114,10 @@ def main():
     if not INPUT_FILE.exists():
         raise FileNotFoundError(INPUT_FILE)
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key
+    )
 
-    # Verifica il modello prima di iniziare le 200 aziende.
     verifica_gemini(client)
 
     aziende = leggi_aziende(INPUT_FILE)
@@ -847,18 +1132,51 @@ def main():
     ).isoformat(timespec="seconds")
 
     aziende_attive = 0
+    aziende_escluse = 0
     pagine_analizzate = 0
     pagine_scartate = 0
 
     log.info("Aziende presenti: %s", len(aziende))
     log.info("Modello Gemini: %s", MODEL)
 
-    for indice, azienda_row in enumerate(aziende, start=1):
-        azienda = azienda_row.get("azienda", "")
+    for indice, azienda_row in enumerate(
+        aziende,
+        start=1,
+    ):
 
-        stato = azienda_row.get("attiva", "SI").upper()
+        azienda = azienda_row.get(
+            "azienda",
+            "",
+        )
+
+        stato = azienda_row.get(
+            "attiva",
+            "SI",
+        ).upper()
 
         if stato in ("NO", "FALSE", "0"):
+            continue
+
+        paese = azienda_row.get(
+            "stato_sede",
+            "",
+        )
+
+        # Controllo geografico prima di scaricare pagine.
+        if not paese_europeo(paese):
+
+            aziende_escluse += 1
+
+            log.warning(
+                "[%s/%s] AZIENDA ESCLUSA: "
+                "Paese sede non europeo o non verificato "
+                "| %s | %s",
+                indice,
+                len(aziende),
+                azienda,
+                paese,
+            )
+
             continue
 
         url_careers = (
@@ -867,23 +1185,35 @@ def main():
             or ""
         )
 
-        if not url_careers.startswith(("http://", "https://")):
-            log.warning("URL non valido per %s", azienda)
+        if not url_careers.startswith(
+            ("http://", "https://")
+        ):
+
+            log.warning(
+                "URL non valido per %s",
+                azienda,
+            )
+
             continue
 
         aziende_attive += 1
 
-        paese = azienda_row.get("stato_sede", "")
-        industry = azienda_row.get("industry", "")
+        industry = azienda_row.get(
+            "industry",
+            "",
+        )
 
         log.info(
-            "[%s/%s] Analisi azienda: %s",
+            "[%s/%s] Analisi azienda: %s | %s",
             indice,
             len(aziende),
             azienda,
+            paese,
         )
 
-        html_base, testo_base = scarica_pagina(url_careers)
+        html_base, testo_base = scarica_pagina(
+            url_careers
+        )
 
         if not html_base:
             continue
@@ -894,10 +1224,12 @@ def main():
         )
 
         if not link_offerte:
+
             log.warning(
                 "Nessun link individuale trovato per %s",
                 azienda,
             )
+
             continue
 
         log.info(
@@ -906,7 +1238,11 @@ def main():
             len(link_offerte),
         )
 
-        for numero, url in enumerate(link_offerte, start=1):
+        for numero, url in enumerate(
+            link_offerte,
+            start=1,
+        ):
+
             log.info(
                 "Annuncio %s/%s: %s",
                 numero,
@@ -916,12 +1252,17 @@ def main():
 
             html, testo = scarica_pagina(url)
 
-            if not html or not testo or len(testo) < 150:
+            if (
+                not html
+                or not testo
+                or len(testo) < 150
+            ):
                 continue
 
             pagine_analizzate += 1
 
             try:
+
                 classificazione = classifica_offerta(
                     client,
                     azienda,
@@ -932,23 +1273,27 @@ def main():
                 )
 
             except ErroreGemini:
-                # Un errore del modello deve fermare il processo.
                 raise
 
             except Exception as exc:
+
                 log.exception(
                     "Errore classificazione %s: %s",
                     url,
                     exc,
                 )
+
                 continue
 
             if classificazione is None:
+
                 pagine_scartate += 1
                 continue
 
             data_pubblicazione = (
-                classificazione.pop("data_pubblicazione")
+                classificazione.pop(
+                    "data_pubblicazione"
+                )
                 or estrai_data_pubblicazione(html)
             )
 
@@ -964,41 +1309,53 @@ def main():
             risultati.append(risultato)
 
             log.info(
-                "OFFERTA VALIDA | %s | %s | %s",
+                "OFFERTA VALIDA | %s | %s | %s | %s",
                 azienda,
                 risultato["titolo_offerta"],
+                risultato["stato_paese"],
                 risultato["ral_fascia"],
             )
 
             time.sleep(PAUSA)
 
-    # Elimina duplicati.
+    # Elimina duplicati all'interno della scansione.
     uniche = {}
 
     for risultato in risultati:
-        chiave = pulisci_url(risultato["url_annuncio"])
+
+        chiave = pulisci_url(
+            risultato["url_annuncio"]
+        )
+
         uniche[chiave] = risultato
 
-    risultati_finali = list(uniche.values())
+    risultati_finali = list(
+        uniche.values()
+    )
 
     log.info("=" * 55)
     log.info("RIEPILOGO SCRAPING")
     log.info("Aziende nel CSV: %s", len(aziende))
-    log.info("Aziende attive elaborate: %s", aziende_attive)
+    log.info("Aziende europee attive elaborate: %s", aziende_attive)
+    log.info("Aziende escluse geograficamente: %s", aziende_escluse)
     log.info("Pagine annuncio analizzate: %s", pagine_analizzate)
     log.info("Pagine scartate: %s", pagine_scartate)
-    log.info("Offerte valide: %s", len(risultati_finali))
+    log.info("Offerte europee valide: %s", len(risultati_finali))
     log.info("=" * 55)
 
     if not risultati_finali:
+
         raise RuntimeError(
-            "ZERO OFFERTE VALIDE. "
+            "ZERO OFFERTE EUROPEE VALIDE. "
             "Il CSV non verrà considerato un risultato riuscito."
         )
 
     salva_csv(risultati_finali)
 
-    log.info("CSV salvato: %s", OUTPUT_FILE)
+    log.info(
+        "CSV salvato: %s",
+        OUTPUT_FILE,
+    )
 
 
 if __name__ == "__main__":
