@@ -24,7 +24,7 @@ AZ-022,Banco BPM,Finance & Banking,Italia,https://gruppo.bancobpm.it/lavora-con-
 AZ-023,BPER Banca,Finance & Banking,Italia,https://istituzionale.bper.it/lavora-con-noi,custom,SI
 AZ-024,Monte dei Paschi di Siena,Finance & Banking,Italia,https://gruppomps.it/lavora-con-noi/opportunita.html,custom,SI
 AZ-025,Mediobanca,Finance & Banking,Italia,https://www.mediobanca.com/it/lavora-con-noi/index.html,custom,SI
-AZ-026,FinecoBank,Finance & Banking,Italia,https://finecobank.intervieweb.it/it/career,custom,SI
+AZ-026,FinecoBank,Finance & Banking,Italia,https://finecobank.intervieweb.it/it/career,intervieweb,SI
 AZ-027,Mediolanum,Finance & Banking,Italia,https://www.bancamediolanum.it/lavora-con-noi,custom,SI
 AZ-028,Poste Italiane,Finance & Banking,Italia,https://www.posteitaliane.it/it/lavora-con-noi.html,custom,SI
 AZ-029,Unipol,Finance & Banking,Italia,https://www.unipol.com/it/lavora-con-noi.html,custom,SI
@@ -32,7 +32,7 @@ AZ-030,Allianz Italia,Finance & Banking,Italia,https://www.allianz.it/chi-siamo/
 AZ-031,AXA Italia,Finance & Banking,Italia,https://jobs.axa.com/axa-entities/axa-italy,custom,SI
 AZ-032,Cattolica Assicurazioni,Finance & Banking,Italia,https://www.cattolica.it/lavora-con-noi,custom,SI
 AZ-033,Nexi,Finance & Banking,Italia,https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,oracle,SI
-AZ-034,Tinexta,Finance & Banking,Italia,https://job.tinexta.com/?locale=it_IT,custom,SI
+AZ-034,Tinexta,Finance & Banking,Italia,https://job.tinexta.com/?locale=it_IT,successfactors,SI
 AZ-035,BNP Paribas,Finance & Banking,Francia,https://group.bnpparibas/en/careers,custom,SI
 AZ-036,Societe Generale,Finance & Banking,Francia,https://careers.societegenerale.com/,custom,SI
 AZ-037,Deutsche Bank,Finance & Banking,Germania,https://careers.db.com/,custom,SI
@@ -173,7 +173,7 @@ AZ-171,Cementir Holding,Manufacturing & Industry,Italia,https://www.cementirhold
 AZ-172,Sogefi,Manufacturing & Industry,Italia,https://talents.sogefigroup.com/en/jobs,custom,SI
 AZ-173,Interpump Group,Manufacturing & Industry,Italia,https://inrec.intervieweb.it/interpumpgroup/it/career,intervieweb,SI
 AZ-174,Amplifon,Manufacturing & Industry,Italia,https://careers.amplifon.com/,workday,SI
-AZ-175,DiaSorin,Manufacturing & Industry,Italia,https://jobs.diasorin.com/search/,custom,SI
+AZ-175,DiaSorin,Manufacturing & Industry,Italia,https://jobs.diasorin.com/search/,successfactors,SI
 AZ-176,Ariston Group,Manufacturing & Industry,Italia,https://careers.aristongroup.com/search/?createNewAlert=false&optionsFacetsDD_country=&optionsFacetsDD_department=&optionsFacetsDD_facility=&q=,successfactors,SI
 AZ-177,De'Longhi,Manufacturing & Industry,Italia,https://www.delonghigroup.com/it/persone/careers,custom,SI
 AZ-178,Whirlpool EMEA,Manufacturing & Industry,Italia,https://emeacareers.whirlpool.com/,workday,SI
