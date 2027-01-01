@@ -150,6 +150,25 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_job_detail_url(urls[0]))
         scraper.SMARTRECRUITERS_JOB_CACHE.clear()
 
+    def test_sitemap_fallback_successfactors(self):
+        response = Mock()
+        response.status_code = 200
+        response.text = """<?xml version="1.0" encoding="UTF-8"?>
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://careers.carlsberg.com/job/Copenhagen-Director/1467869433/</loc></url>
+          <url><loc>https://careers.carlsberg.com/viewalljobs/?locale=it_IT</loc></url>
+          <url><loc>https://other.example.com/job/Engineer/123/</loc></url>
+        </urlset>"""
+        board = "https://careers.carlsberg.com/search/?q=&locationsearch=&startrow=0"
+        with patch.object(scraper.SESSION, "get", return_value=response) as get:
+            urls = scraper.scopri_link_offerte_sitemap(board)
+
+        self.assertEqual(
+            urls,
+            ["https://careers.carlsberg.com/job/Copenhagen-Director/1467869433"],
+        )
+        self.assertEqual(get.call_count, 1)
+
     def test_greenhouse_datadog_api_e_metadata(self):
         risposta = Mock()
         risposta.json.return_value = {
