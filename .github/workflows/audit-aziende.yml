@@ -23,7 +23,8 @@ jobs:
       - name: Verifica tutti i link careers
         run: |
           python - <<'PY'
-          import csv, json, time
+          import csv, json
+          from concurrent.futures import ThreadPoolExecutor, as_completed
           from urllib.request import Request, urlopen
           from urllib.error import HTTPError, URLError
 
@@ -31,28 +32,39 @@ jobs:
           with open("aziende_target.csv", newline="", encoding="utf-8-sig") as f:
               rows = list(csv.DictReader(f))
 
-          for i, row in enumerate(rows, 1):
+          def controlla(row):
               url = row["url_careers"].strip()
-              req = Request(url, headers={
-                  "User-Agent": "Mozilla/5.0 (compatible; JobJetLinkAudit/1.0)",
-                  "Accept": "text/html,application/xhtml+xml,*/*"
-              })
               item = {
                   "id": row["id_azienda"],
                   "azienda": row["azienda"],
                   "ats": row["ats_tipo"],
                   "url": url
               }
+              if not url.startswith(("https://", "http://")):
+                  item.update(status=0, final_url="", error="URL non valido")
+                  return item
+              req = Request(url, headers={
+                  "User-Agent": "Mozilla/5.0 (compatible; JobJetLinkAudit/1.0)",
+                  "Accept": "text/html,application/xhtml+xml,*/*"
+              })
               try:
-                  with urlopen(req, timeout=18) as response:
+                  with urlopen(req, timeout=12) as response:
                       item.update(status=response.status, final_url=response.geturl(), error="")
               except HTTPError as e:
                   item.update(status=e.code, final_url=e.geturl(), error=f"HTTP {e.code}")
               except (URLError, TimeoutError, OSError) as e:
                   item.update(status=0, final_url="", error=str(e)[:240])
-              results.append(item)
-              print(f'{item["id"]} | {item["azienda"]} | {item["status"]} | {item["final_url"] or item["error"]}')
-              time.sleep(0.15)
+              return item
+
+          # Controlli concorrenti: riduce drasticamente l'attesa rispetto a 200 richieste seriali.
+          with ThreadPoolExecutor(max_workers=12) as executor:
+              futures = [executor.submit(controlla, row) for row in rows]
+              for future in as_completed(futures):
+                  item = future.result()
+                  results.append(item)
+                  print(f'{item["id"]} | {item["azienda"]} | {item["status"]} | {item["final_url"] or item["error"]}')
+
+          results.sort(key=lambda x: x["id"])
 
           with open("audit_link_aziende.json", "w", encoding="utf-8") as f:
               json.dump(results, f, ensure_ascii=False, indent=2)
