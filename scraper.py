@@ -43,6 +43,7 @@ CLIENT_GEMINI_RISERVA = None
 ASHBY_JOB_CACHE = {}
 WORKDAY_JOB_CACHE = {}
 GREENHOUSE_JOB_CACHE = {}
+ORACLE_JOB_CACHE = {}
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -1016,6 +1017,169 @@ def is_job_detail_url(url):
     return any(chiave in query for chiave in ("jobid=", "job_id=", "gh_jid=", "requisitionid="))
 
 
+def parse_oracle_site(url):
+    """Estrae tenant e siteNumber da un URL Oracle Recruiting Candidate Experience."""
+    match = re.match(
+        r"^(https?://[^/]+)/hcmUI/CandidateExperience/[^/]+/sites/([^/?#]+)",
+        url,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None, None
+    return match.group(1), match.group(2)
+
+
+def is_oracle_url(url):
+    origin, site = parse_oracle_site(url)
+    return bool(origin and site and "oraclecloud.com" in urlparse(origin).netloc.lower())
+
+
+def scopri_link_offerte_oracle(base_url):
+    """
+    Usa l'API pubblica Candidate Experience di Oracle HCM.
+    Recupera prima l'elenco delle posizioni e conserva i metadati
+    per evitare richieste HTTP inutili durante la classificazione.
+    """
+    origin, site = parse_oracle_site(base_url)
+    if not origin or not site or "oraclecloud.com" not in urlparse(origin).netloc.lower():
+        return []
+
+    api_url = origin + "/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+    finder = (
+        f"findReqs;siteNumber={site},limit={MAX_CANDIDATI_PER_AZIENDA},"
+        "offset=0,sortBy=POSTING_DATES_DESC"
+    )
+    try:
+        response = SESSION.get(
+            api_url,
+            params={
+                "onlyData": "true",
+                "expand": "requisitionList.secondaryLocations",
+                "finder": finder,
+            },
+            timeout=TIMEOUT,
+            headers={"Accept": "application/json"},
+        )
+        response.raise_for_status()
+        payload = response.json()
+        items = payload.get("items") or []
+        if not items:
+            log.warning("Oracle Candidate Experience: nessun blocco risultati per %s", base_url)
+            return []
+
+        blocco = items[0]
+        jobs = blocco.get("requisitionList") or []
+        risultati = []
+        for job in jobs:
+            job_id = str(job.get("Id") or "").strip()
+            if not job_id:
+                continue
+            url = pulisci_url(
+                f"{origin}/hcmUI/CandidateExperience/en/sites/{site}/job/{job_id}"
+            )
+            ORACLE_JOB_CACHE[url] = {
+                "origin": origin,
+                "site": site,
+                "job": job,
+                "detail": None,
+            }
+            risultati.append(url)
+        log.info(
+            "Oracle Candidate Experience %s: %s annunci individuati (totale board: %s)",
+            site,
+            len(risultati),
+            blocco.get("TotalJobsCount", "n/d"),
+        )
+        return risultati[:MAX_CANDIDATI_PER_AZIENDA]
+    except (requests.RequestException, ValueError, AttributeError, KeyError) as exc:
+        log.warning("Oracle Candidate Experience non disponibile per %s: %s", base_url, exc)
+        return []
+
+
+def recupera_dati_annuncio_oracle(url):
+    """Recupera descrizione e metadati di un annuncio Oracle Recruiting Cloud."""
+    chiave = pulisci_url(url)
+    cached = ORACLE_JOB_CACHE.get(chiave)
+    if not cached:
+        origin, site = parse_oracle_site(url)
+        match = re.search(r"/job/([^/?#]+)", urlparse(url).path, re.IGNORECASE)
+        if not origin or not site or not match:
+            return ""
+        cached = {"origin": origin, "site": site, "job": {}, "detail": None}
+        ORACLE_JOB_CACHE[chiave] = cached
+
+    job = cached.get("job") or {}
+    detail = cached.get("detail")
+    if detail is None:
+        match = re.search(r"/job/([^/?#]+)", urlparse(url).path, re.IGNORECASE)
+        if not match:
+            return ""
+        job_id = match.group(1)
+        api_url = cached["origin"] + "/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails"
+        try:
+            response = SESSION.get(
+                api_url,
+                params={
+                    "onlyData": "true",
+                    "expand": "all",
+                    "finder": f'ById;Id="{job_id}",siteNumber={cached["site"]}',
+                },
+                timeout=TIMEOUT,
+                headers={"Accept": "application/json"},
+            )
+            response.raise_for_status()
+            items = response.json().get("items") or []
+            detail = items[0] if items else {}
+            cached["detail"] = detail
+        except (requests.RequestException, ValueError, AttributeError, KeyError) as exc:
+            log.warning("Oracle: dettaglio annuncio non recuperato %s: %s", url, exc)
+            return ""
+
+    if not detail:
+        log.info("Oracle: annuncio non più disponibile o dettaglio vuoto | %s", url)
+        return ""
+
+    descrizioni = []
+    for campo in (
+        "ExternalDescriptionStr",
+        "ExternalResponsibilitiesStr",
+        "ExternalQualificationsStr",
+    ):
+        valore = detail.get(campo) or ""
+        if valore:
+            descrizioni.append(
+                BeautifulSoup(str(valore), "html.parser").get_text(" ", strip=True)
+            )
+
+    campi = {
+        "Titolo": detail.get("Title") or job.get("Title") or "",
+        "Località": detail.get("PrimaryLocation") or job.get("PrimaryLocation") or "",
+        "Paese": detail.get("PrimaryLocationCountry") or job.get("PrimaryLocationCountry") or "",
+        "Dipartimento": detail.get("JobFunction") or detail.get("Category") or job.get("JobFunction") or "",
+        "Famiglia professionale": detail.get("JobFamily") or job.get("JobFamily") or "",
+        "Modalità di lavoro": detail.get("WorkplaceType") or job.get("WorkplaceType") or "",
+        "Data pubblicazione": detail.get("ExternalPostedStartDate") or job.get("PostedDate") or "",
+        "Descrizione": " ".join(descrizioni) or detail.get("ShortDescriptionStr") or job.get("ShortDescriptionStr") or "",
+    }
+    testo = "\n".join(f"{nome}: {valore}" for nome, valore in campi.items() if valore)
+    if len(testo) < 80:
+        log.warning("Oracle: contenuto insufficiente per %s", url)
+        return ""
+    log.info("Oracle metadata recuperati | titolo=%s | testo=%s caratteri", campi["Titolo"], len(testo))
+    return testo
+
+
+def data_pubblicazione_oracle(url):
+    cached = ORACLE_JOB_CACHE.get(pulisci_url(url), {})
+    detail = cached.get("detail") or {}
+    job = cached.get("job") or {}
+    return normalizza_data(
+        detail.get("ExternalPostedStartDate")
+        or job.get("PostedDate")
+        or ""
+    )
+
+
 def scopri_link_offerte_greenhouse(base_url):
     """
     Recupera le offerte Datadog dal job board pubblico Greenhouse.
@@ -1087,6 +1251,10 @@ def recupera_dati_annuncio_greenhouse(url):
 
 
 def scopri_link_offerte(base_url, html):
+
+    link_oracle = scopri_link_offerte_oracle(base_url)
+    if link_oracle:
+        return link_oracle
 
     link_greenhouse = scopri_link_offerte_greenhouse(base_url)
     if link_greenhouse:
@@ -2245,6 +2413,7 @@ def main():
         board_ats_diretto = (
             "jobs.deel.com" in host_careers
             or is_workday_url(url_careers)
+            or is_oracle_url(url_careers)
         )
         if board_ats_diretto:
             html_base = None
@@ -2303,6 +2472,9 @@ def main():
             elif "jobs.deel.com" in host_annuncio:
                 html = None
                 testo = recupera_dati_annuncio_deel(url)
+            elif is_oracle_url(url) and "/job/" in urlparse(url).path.lower():
+                html = None
+                testo = recupera_dati_annuncio_oracle(url)
             elif "careers.datadoghq.com" in host_annuncio and "/detail/" in urlparse(url).path.lower():
                 html = None
                 testo = recupera_dati_annuncio_greenhouse(url)
@@ -2396,6 +2568,8 @@ def main():
             )
             if not data_raw and is_workday:
                 data_raw = data_pubblicazione_workday(url)
+            if not data_raw and is_oracle_url(url):
+                data_raw = data_pubblicazione_oracle(url)
             data_pubblicazione = normalizza_data(data_raw)
 
             risultato = {
