@@ -149,6 +149,8 @@ jobs:
               "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
               "Danone": "https://talent.careers.danone.com/jobs",
               "Snowflake": "https://careers.snowflake.com/us/en/search-results",
+              "Avolta SuccessFactors": "https://careers.avoltaworld.com/search/",
+              "Danone": "https://careers.danone.com/en-global/jobs",
               "Carlsberg SuccessFactors": "https://careers.carlsberg.com/viewalljobs/?locale=it_IT",
               "Alstom SuccessFactors": "https://jobsearch.alstom.com/search/",
           }
