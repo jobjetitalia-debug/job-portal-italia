@@ -281,6 +281,7 @@ def normalizza_contratto(contratto):
     valore = normalizza_testo(contratto)
     chiave = valore.casefold().replace("-", " ")
     alias = {"permanent": "Tempo indeterminato", "permanent contract": "Tempo indeterminato",
+             "full time": "Non specificato", "part time": "Non specificato",
              "tempo indeterminato": "Tempo indeterminato", "fixed term": "Tempo determinato",
              "temporary": "Tempo determinato", "tempo determinato": "Tempo determinato",
              "internship": "Stage", "intern": "Stage", "stage": "Stage",
@@ -1538,7 +1539,7 @@ Inserisci la data di pubblicazione solo se presente.
 Non usare la data odierna.
 
 AZIENDA: {azienda}
-PAESE SEDE AZIENDALE: {paese_default}
+PAESE SEDE AZIENDALE (solo contesto, non usarlo per escludere offerte): {paese_default}
 SETTORE AZIENDALE: {industry_default}
 URL: {url}
 
@@ -1630,9 +1631,7 @@ TESTO ANNUNCIO:
             ral_min,
             ral_max,
         ),
-        "data_pubblicazione": (
-            risultato.data_pubblicazione or ""
-        ),
+        "data_pubblicazione": normalizza_data(risultato.data_pubblicazione),
         "url_annuncio": url,
     }
 
