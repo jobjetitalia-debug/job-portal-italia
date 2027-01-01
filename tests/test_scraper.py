@@ -48,6 +48,22 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
 
+    def test_metadata_workday_riutilizzati_senza_chiamata_http(self):
+        url = "https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"
+        scraper.WORKDAY_JOB_CACHE[url] = {
+            "title": "Optical Instruments Performance Engineer",
+            "locationsText": "Munich, Germany",
+            "postedOn": "Posted 2 days ago",
+            "bulletFields": ["Full time", "Engineering"],
+        }
+        try:
+            testo = scraper.recupera_dati_annuncio_workday(url)
+            self.assertIn("Optical Instruments Performance Engineer", testo)
+            self.assertIn("Munich, Germany", testo)
+            self.assertIn("Full time", testo)
+        finally:
+            scraper.WORKDAY_JOB_CACHE.pop(url, None)
+
 
 class TestRetribuzione(unittest.TestCase):
     def test_importi_europei(self):
