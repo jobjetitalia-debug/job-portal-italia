@@ -129,6 +129,31 @@ class TestNormalizzazione(unittest.TestCase):
             scraper.WORKDAY_JOB_CACHE.pop(url, None)
 
 
+class TestCacheClassificazioni(unittest.TestCase):
+    def test_cache_scartate_salvata_e_riutilizzata(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as cartella:
+            percorso = Path(cartella) / "classificazioni_scartate.json"
+            with patch.object(scraper, "SCARTI_CACHE_FILE", percorso):
+                dati = {
+                    "https://example.com/jobs/123": "a" * 64,
+                }
+                scraper.salva_cache_scartate(dati)
+                self.assertEqual(scraper.leggi_cache_scartate(), dati)
+
+    def test_cache_scartate_non_valida_viene_ignorata(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as cartella:
+            percorso = Path(cartella) / "classificazioni_scartate.json"
+            percorso.write_text("{json non valido", encoding="utf-8")
+            with patch.object(scraper, "SCARTI_CACHE_FILE", percorso):
+                self.assertEqual(scraper.leggi_cache_scartate(), {})
+
+
 class TestRetribuzione(unittest.TestCase):
     def test_importi_europei(self):
         self.assertEqual(scraper.converti_importo("25.000"), 25000)
