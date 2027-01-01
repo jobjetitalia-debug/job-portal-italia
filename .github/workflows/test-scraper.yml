@@ -9,6 +9,7 @@ on:
       - "scraper.py"
       - "aziende_target.csv"
       - "requirements.txt"
+      - "tests/**"
       - ".github/workflows/test-scraper.yml"
   push:
     branches:
@@ -17,6 +18,7 @@ on:
       - "scraper.py"
       - "aziende_target.csv"
       - "requirements.txt"
+      - "tests/**"
       - ".github/workflows/test-scraper.yml"
 
 permissions:
