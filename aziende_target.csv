@@ -1,16 +1,16 @@
 id_azienda,azienda,industry,stato_sede,url_careers,ats_tipo,attiva
 AZ-001,Enel,Energia & Utilities,Italia,https://jobs.enel.com/it_IT/careers/JobOpeningsItaly,custom,SI
 AZ-002,Eni,Energia & Utilities,Italia,https://www.eni.com/it-IT/carriere.html,custom,SI
-AZ-003,A2A,Energia & Utilities,Italia,https://www.a2a.eu/lavora-con-noi,custom,SI
+AZ-003,A2A,Energia & Utilities,Italia,https://www.gruppoa2a.it/it/carriere/opportunita-lavoro-nostre-career-areas,custom,SI
 AZ-004,Hera Group,Energia & Utilities,Italia,https://www.gruppohera.it/gruppo/lavora-con-noi,custom,SI
-AZ-005,Iren,Energia & Utilities,Italia,https://www.gruppoiren.it/it/lavora-con-noi.html,custom,SI
+AZ-005,Iren,Energia & Utilities,Italia,https://gruppoiren.it/it/carriere.html,custom,SI
 AZ-006,Terna,Energia & Utilities,Italia,https://www.terna.it/it/lavora-con-noi,custom,SI
 AZ-007,Snam,Energia & Utilities,Italia,https://www.snam.it/it/lavora-con-noi.html,custom,SI
 AZ-008,Italgas,Energia & Utilities,Italia,https://www.italgas.it/lavora-con-noi/,custom,SI
 AZ-009,Edison,Energia & Utilities,Italia,https://www.edison.it/it/lavora-con-noi,custom,SI
 AZ-010,Erg,Energia & Utilities,Italia,https://www.erg.eu/it/persone/lavora-con-noi,custom,SI
 AZ-011,Saras,Energia & Utilities,Italia,https://www.saras.it/it/lavora-con-noi,custom,SI
-AZ-012,Acea,Energia & Utilities,Italia,https://www.gruppoacea.it/lavora-con-noi,custom,SI
+AZ-012,Acea,Energia & Utilities,Italia,https://www.acea.it/opportunita-carriera,custom,SI
 AZ-013,Engie Italia,Energia & Utilities,Italia,https://www.engie.it/lavora-con-noi/,custom,SI
 AZ-014,TotalEnergies,Energia & Utilities,Francia,https://careers.totalenergies.com/en,custom,SI
 AZ-015,E.ON,Energia & Utilities,Germania,https://www.eon.com/en/about-us/careers.html,custom,SI
@@ -19,17 +19,17 @@ AZ-017,Iberdrola,Energia & Utilities,Spagna,https://www.grupoviberdrola.com/care
 AZ-018,Repsol,Energia & Utilities,Spagna,https://www.repsol.com/en/careers/index.cshtml,custom,SI
 AZ-019,Intesa Sanpaolo,Finance & Banking,Italia,https://jobs.intesasanpaolo.com/viewalljobs/?locale=it_IT,custom,SI
 AZ-020,UniCredit,Finance & Banking,Italia,https://careers.unicredit.eu/,custom,SI
-AZ-021,Generali,Finance & Banking,Italia,https://www.generali.com/careers,custom,SI
+AZ-021,Generali,Finance & Banking,Italia,https://www.generali.com/it/people-and-careers/work-with-us,custom,SI
 AZ-022,Banco BPM,Finance & Banking,Italia,https://gruppo.bancobpm.it/lavora-con-noi/,custom,SI
 AZ-023,BPER Banca,Finance & Banking,Italia,https://istituzionale.bper.it/lavora-con-noi,custom,SI
-AZ-024,Monte dei Paschi di Siena,Finance & Banking,Italia,https://www.gruppomps.it/lavora-con-noi.html,custom,SI
+AZ-024,Monte dei Paschi di Siena,Finance & Banking,Italia,https://gruppomps.it/lavora-con-noi/opportunita.html,custom,SI
 AZ-025,Mediobanca,Finance & Banking,Italia,https://www.mediobanca.com/it/lavora-con-noi/index.html,custom,SI
 AZ-026,FinecoBank,Finance & Banking,Italia,https://finecobank.com/it/online/lavora-con-noi/,custom,SI
 AZ-027,Mediolanum,Finance & Banking,Italia,https://www.bancamediolanum.it/lavora-con-noi,custom,SI
 AZ-028,Poste Italiane,Finance & Banking,Italia,https://www.posteitaliane.it/it/lavora-con-noi.html,custom,SI
 AZ-029,Unipol,Finance & Banking,Italia,https://www.unipol.com/it/lavora-con-noi.html,custom,SI
 AZ-030,Allianz Italia,Finance & Banking,Italia,https://www.allianz.it/chi-siamo/lavora-con-noi.html,custom,SI
-AZ-031,AXA Italia,Finance & Banking,Italia,https://www.axa.it/lavora-con-noi,custom,SI
+AZ-031,AXA Italia,Finance & Banking,Italia,https://jobs.axa.com/axa-entities/axa-italy,custom,SI
 AZ-032,Cattolica Assicurazioni,Finance & Banking,Italia,https://www.cattolica.it/lavora-con-noi,custom,SI
 AZ-033,Nexi,Finance & Banking,Italia,https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs,custom,SI
 AZ-034,Tinexta,Finance & Banking,Italia,https://tinexta.com/it/carriere,custom,SI
@@ -40,11 +40,11 @@ AZ-038,UBS,Finance & Banking,Svizzera,https://www.ubs.com/global/en/careers.html
 AZ-039,Revolut,Finance & Banking,Regno Unito,https://www.revolut.com/careers/,custom,SI
 AZ-040,Satispay,Finance & Banking,Italia,https://www.satispay.com/it-it/lavora-con-noi/,lever,SI
 AZ-041,Bending Spoons,Tech & Consulenza,Italia,https://bendingspoons.hire.trakstar.com/,custom,SI
-AZ-042,Reply,Tech & Consulenza,Italia,https://www.reply.com/it/careers,custom,SI
+AZ-042,Reply,Tech & Consulenza,Italia,https://www.reply.com/it/about/careers/it,custom,SI
 AZ-043,Engineering Ingegneria Informatica,Tech & Consulenza,Italia,https://www.eng.it/lavora-con-noi,custom,SI
 AZ-044,Almavia,Tech & Consulenza,Italia,https://www.almaviva.it/it_IT/lavora-con-noi,custom,SI
-AZ-045,Zucchetti,Tech & Consulenza,Italia,https://www.zucchetti.it/website/cms/lavora-con-noi.html,custom,SI
-AZ-046,TeamSystem,Tech & Consulenza,Italia,https://www.teamsystem.com/lavora-con-noi/,custom,SI
+AZ-045,Zucchetti,Tech & Consulenza,Italia,https://www.zucchetti.it/website/cms/zcareers.html,custom,SI
+AZ-046,TeamSystem,Tech & Consulenza,Italia,https://www.teamsystem.com/careers/,custom,SI
 AZ-047,Dedagroup,Tech & Consulenza,Italia,https://www.deda.com/careers,custom,SI
 AZ-048,Tinexta Infocert,Tech & Consulenza,Italia,https://www.infocert.it/lavora-con-noi/,custom,SI
 AZ-049,Accenture Italia,Tech & Consulenza,Italia,https://www.accenture.com/it-it/careers,workday,SI
@@ -71,7 +71,7 @@ AZ-069,Moncler,Moda & Luxury,Italia,https://www.monclergroup.com/it/careers,cust
 AZ-070,Brunello Cucinelli,Moda & Luxury,Italia,https://investor.brunellocucinelli.com/it/lavora-con-noi,custom,SI
 AZ-071,Salvatore Ferragamo,Moda & Luxury,Italia,https://group.ferragamo.com/it/careers,custom,SI
 AZ-072,Tod's Group,Moda & Luxury,Italia,https://jobs.todsgroup.com/?locale=it_IT,custom,SI
-AZ-073,Max Mara Fashion Group,Moda & Luxury,Italia,https://www.maxmarafashiongroup.com/it/careers,custom,SI
+AZ-073,Max Mara Fashion Group,Moda & Luxury,Italia,https://careers.smartrecruiters.com/MaxMaraFashionGroup/,custom,SI
 AZ-074,OTB Group,Moda & Luxury,Italia,https://careers.otb.net/,custom,SI
 AZ-075,Calzedonia Group,Moda & Luxury,Italia,https://www.calzedoniagroup.com/it/lavora-con-noi,custom,SI
 AZ-076,Golden Goose,Moda & Luxury,Italia,https://www.goldengoose.com/it/it/careers,custom,SI
