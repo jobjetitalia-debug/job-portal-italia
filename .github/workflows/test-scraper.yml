@@ -166,6 +166,14 @@ jobs:
                   raise SystemExit("Paese non normalizzato: " + row["stato_paese"])
               if row["modalita_lavoro"] not in {"Da remoto", "Ibrido", "In sede", "Non specificata"}:
                   raise SystemExit("Modalità non valida: " + row["modalita_lavoro"])
+              if row["citta"] in {"Milan", "Berlin", "Munich", "Barcelona"}:
+                  raise SystemExit("Città non normalizzata: " + row["citta"])
+              if row["industry"] in {"Finance & Banking", "Tech & Consulenza", "Energy & Utilities", "Food & Beverage", "Retail & GDO"}:
+                  raise SystemExit("Settore non normalizzato: " + row["industry"])
+              if row["dipartimento"] in {"Engineering / IT", "Data & AI", "Sales & Business Dev", "Finance & Accounting"}:
+                  raise SystemExit("Dipartimento non normalizzato: " + row["dipartimento"])
+              if row["orario_lavoro"] not in {"Tempo pieno", "Part-time", "Su turni", "Flessibile", "Non specificato"}:
+                  raise SystemExit("Orario di lavoro non valido: " + row["orario_lavoro"])
               if row["tipo_contratto"] in {"Full-time", "Part-time", "Full time", "Part time"}:
                   raise SystemExit("Orario di lavoro inserito erroneamente nel campo contratto.")
               for campo in ("ral_min_eur", "ral_max_eur"):
