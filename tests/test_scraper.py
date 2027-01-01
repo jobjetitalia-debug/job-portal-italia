@@ -194,6 +194,60 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertIn("Milano", testo)
         scraper.PHENOM_JOB_CACHE.clear()
 
+    def test_phenom_skips_non_european_and_paginates(self):
+        prima = Mock()
+        prima.raise_for_status.return_value = None
+        prima.json.return_value = {
+            "refineSearch": {
+                "data": {
+                    "totalHits": 2,
+                    "jobs": [{
+                        "jobSeqNo": "NTT-RIYADH-1",
+                        "title": "Project Manager",
+                        "city": "Riyadh",
+                        "country": "Saudi Arabia",
+                        "jobUrl": "/jobs/NTT-RIYADH-1-project-manager",
+                    }],
+                },
+            },
+        }
+        seconda = Mock()
+        seconda.raise_for_status.return_value = None
+        seconda.json.return_value = {
+            "refineSearch": {
+                "data": {
+                    "totalHits": 2,
+                    "jobs": [{
+                        "jobSeqNo": "NTT-MILAN-1",
+                        "title": "Data Consultant",
+                        "city": "Milano",
+                        "country": "Italy",
+                        "jobUrl": "/jobs/NTT-MILAN-1-data-consultant",
+                    }],
+                },
+            },
+        }
+        html = """
+        <script>var phApp = {"country":"it","locale":"it_it","refNum":"NTT1GLOBAL","siteType":"external"};</script>
+        <script src="https://cdn.phenompeople.com/CareerConnectResources/pp/NTT1GLOBAL/it_it/desktop/assets/scripts/custom.js"></script>
+        """
+        board = "https://it.nttdata.com/career/posizioni-aperte"
+        with patch.object(scraper.SESSION, "post", side_effect=[prima, seconda]) as post:
+            urls = scraper.scopri_link_offerte_phenom(board, html)
+
+        self.assertEqual(
+            urls,
+            ["https://it.nttdata.com/jobs/NTT-MILAN-1-data-consultant"],
+        )
+        self.assertEqual(post.call_count, 2)
+        self.assertTrue(scraper.phenom_localita_fuori_europa({
+            "country": "Saudi Arabia", "city": "Riyadh"
+        }))
+        self.assertFalse(scraper.phenom_localita_fuori_europa({
+            "country": "Italy", "city": "Milano"
+        }))
+        scraper.PHENOM_JOB_CACHE.clear()
+
     def test_phenom_ntt_url_construction(self):
         response = Mock()
         response.raise_for_status.return_value = None
