@@ -179,23 +179,24 @@ jobs:
               except Exception as exc:
                   errori.append(f"{azienda}: {exc}")
                   print(f"{azienda}: ERRORE | {exc}")
-                  if "Carlsberg" in azienda:
+                  if any(nome in azienda for nome in ("Carlsberg", "PwC", "NTT")):
                       try:
                           pagina_diag, _ = scraper.scarica_pagina(board)
                           soup_diag = scraper.BeautifulSoup(pagina_diag or "", "html.parser")
-                          print("CARLSBERG_DIAG_SCRIPT_SRC:", [x.get("src") for x in soup_diag.find_all("script", src=True)][:30])
-                          print("CARLSBERG_DIAG_JOB_LINKS:", [x.get("href") for x in soup_diag.find_all("a", href=True) if "job" in x.get("href", "").lower()][:50])
-                          js_url = "https://careers.carlsberg.com/platform/js/search/search.js?h=c15e5bcb"
-                          js_response = scraper.SESSION.get(js_url, timeout=scraper.TIMEOUT)
-                          js_response.raise_for_status()
-                          js_text = js_response.text
-                          print("CARLSBERG_SEARCH_JS_MATCHES:", [js_text[max(0, m.start()-180):m.start()+400] for m in re.finditer(r"ajax|api|search|jobUrl|jobId|viewalljobs", js_text, re.I)][:40])
-                          sitemap_response = scraper.SESSION.get("https://careers.carlsberg.com/sitemap.xml", timeout=scraper.TIMEOUT)
-                          print("CARLSBERG_SITEMAP_STATUS:", sitemap_response.status_code, "LENGTH:", len(sitemap_response.text))
-                          print("CARLSBERG_SITEMAP_JOB_URLS:", re.findall(r"<loc>(.*?)</loc>", sitemap_response.text, re.I)[:60])
-                          print("CARLSBERG_DIAG_HTML:", (pagina_diag or "")[:5000])
+                          prefisso = re.sub(r"[^A-Z0-9]+", "_", azienda.upper())
+                          print(prefisso + "_DIAG_FINAL_URL:", scraper.urlparse(board).geturl())
+                          print(prefisso + "_DIAG_SCRIPT_SRC:", [x.get("src") for x in soup_diag.find_all("script", src=True)][:40])
+                          print(prefisso + "_DIAG_JOB_LINKS:", [x.get("href") for x in soup_diag.find_all("a", href=True) if any(k in x.get("href", "").lower() for k in ("job", "career", "position"))][:80])
+                          print(prefisso + "_DIAG_HTML:", (pagina_diag or "")[:8000])
+                          if "Carlsberg" in azienda:
+                              js_url = "https://careers.carlsberg.com/platform/js/search/search.js?h=c15e5bcb"
+                              js_response = scraper.SESSION.get(js_url, timeout=scraper.TIMEOUT)
+                              print("CARLSBERG_SEARCH_JS_MATCHES:", [js_response.text[max(0, m.start()-180):m.start()+400] for m in re.finditer(r"ajax|api|search|jobUrl|jobId|viewalljobs", js_response.text, re.I)][:40])
+                              sitemap_response = scraper.SESSION.get("https://careers.carlsberg.com/sitemap.xml", timeout=scraper.TIMEOUT)
+                              print("CARLSBERG_SITEMAP_STATUS:", sitemap_response.status_code, "LENGTH:", len(sitemap_response.text))
+                              print("CARLSBERG_SITEMAP_JOB_URLS:", re.findall(r"<loc>(.*?)</loc>", sitemap_response.text, re.I)[:60])
                       except Exception as diag_exc:
-                          print("CARLSBERG_DIAG_ERROR:", diag_exc)
+                          print(prefisso + "_DIAG_ERROR:", diag_exc)
           if errori:
               raise SystemExit("Smoke test con problemi:\\n" + "\\n".join(errori))
           PY
