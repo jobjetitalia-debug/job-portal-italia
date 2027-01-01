@@ -34,6 +34,8 @@ PAUSA = float(os.getenv("PAUSA_RICHIESTE", "0.5"))
 # Gemini Free consente 15 richieste/minuto: manteniamo un margine di sicurezza.
 GEMINI_MIN_INTERVAL = float(os.getenv("GEMINI_MIN_INTERVAL", "4.5"))
 ULTIMA_CHIAMATA_GEMINI = 0.0
+CLIENT_GEMINI_ATTIVO = None
+CLIENT_GEMINI_RISERVA = None
 
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
@@ -1143,7 +1145,9 @@ def recupera_dati_annuncio_ashby(url):
 # ============================================================
 
 def chiama_gemini(client, prompt, tentativi=4):
-    global ULTIMA_CHIAMATA_GEMINI
+    global ULTIMA_CHIAMATA_GEMINI, CLIENT_GEMINI_ATTIVO
+    if CLIENT_GEMINI_ATTIVO is not None:
+        client = CLIENT_GEMINI_ATTIVO
 
     for numero in range(tentativi):
 
@@ -1214,9 +1218,21 @@ def chiama_gemini(client, prompt, tentativi=4):
             )
 
             if quota_giornaliera_esaurita:
+                if (
+                    CLIENT_GEMINI_RISERVA is not None
+                    and client is not CLIENT_GEMINI_RISERVA
+                ):
+                    log.warning(
+                        "Quota giornaliera della chiave Gemini principale esaurita. "
+                        "Passo alla chiave di riserva."
+                    )
+                    CLIENT_GEMINI_ATTIVO = CLIENT_GEMINI_RISERVA
+                    client = CLIENT_GEMINI_ATTIVO
+                    continue
+
                 raise ErroreGemini(
-                    "Quota giornaliera Gemini esaurita. "
-                    "Interrompo subito lo scraper senza altri tentativi."
+                    "Quote giornaliere Gemini esaurite anche sulla chiave di riserva. "
+                    "Interrompo lo scraper senza altri tentativi."
                 ) from exc
 
             retry = any(
@@ -1575,10 +1591,12 @@ def salva_csv(risultati):
 
 def main():
 
+    global CLIENT_GEMINI_ATTIVO, CLIENT_GEMINI_RISERVA
+
     api_key = os.getenv("GEMINI_API_KEY")
+    api_key_riserva = os.getenv("GEMINI_API_KEY_2")
 
     if not api_key:
-
         raise RuntimeError(
             "GEMINI_API_KEY non configurata nei Secrets GitHub"
         )
@@ -1586,9 +1604,15 @@ def main():
     if not INPUT_FILE.exists():
         raise FileNotFoundError(INPUT_FILE)
 
-    client = genai.Client(
-        api_key=api_key
-    )
+    client = genai.Client(api_key=api_key)
+    CLIENT_GEMINI_ATTIVO = client
+
+    if api_key_riserva and api_key_riserva != api_key:
+        CLIENT_GEMINI_RISERVA = genai.Client(api_key=api_key_riserva)
+        log.info("Chiave Gemini di riserva configurata.")
+    else:
+        CLIENT_GEMINI_RISERVA = None
+        log.info("Nessuna chiave Gemini di riserva distinta configurata.")
 
     # Evita una chiamata Gemini preliminare: la prima classificazione
     # verifica già chiave, modello e disponibilità, risparmiando quota API.
