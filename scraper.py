@@ -1011,7 +1011,13 @@ TESTO ANNUNCIO:
         "citta": risultato.citta or "",
         "modalita_lavoro": modalita,
         "industry": (
-            risultato.industry or industry_default
+            industry_default
+            if risultato.industry in (
+                "",
+                "Altro / Non specificato",
+                "Non specificato",
+            ) and industry_default
+            else risultato.industry
         ),
         "dipartimento": (
             risultato.dipartimento
