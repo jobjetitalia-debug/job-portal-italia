@@ -2017,11 +2017,10 @@ def main():
     log.info("=" * 55)
 
     if not risultati_finali:
-        salva_csv([])
-
         if os.getenv("ALLOW_EMPTY_RESULTS", "").strip().lower() in {
             "1", "true", "yes", "si", "sì"
         }:
+            salva_csv([])
             log.warning(
                 "NESSUNA OFFERTA EUROPEA VALIDA: CSV vuoto creato. "
                 "Modalità test con risultati vuoti consentiti."
@@ -2031,8 +2030,8 @@ def main():
 
         raise RuntimeError(
             "ZERO OFFERTE EUROPEE VALIDE. "
-            "Il CSV vuoto è stato salvato per diagnosi; "
-            "il run non viene considerato riuscito."
+            "Il CSV precedente viene preservato per evitare di perdere "
+            "l'ultimo dataset valido; il run non viene considerato riuscito."
         )
 
     salva_csv(risultati_finali)
