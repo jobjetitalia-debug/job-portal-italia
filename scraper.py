@@ -389,7 +389,7 @@ def normalizza_data(valore, oggi=None):
         return (riferimento - timedelta(days=1)).isoformat()
 
     relativo = re.search(
-        r"(?:posted\s+)?(\d+)\s+(day|days|week|weeks|month|months)\s+ago",
+        r"(?:posted\s+)?(\d+)\+?\s+(day|days|week|weeks|month|months)\s+ago",
         testo,
     )
     if relativo:
