@@ -126,7 +126,7 @@ jobs:
 
           print("Aziende selezionate per il test:")
           for row in selezionate:
-              print(f"- {row['azienda']} | {row['stato_sede']} | {row['url_careers']}")
+              print(f"- {row['azienda']} | {row['stato_sede']} | ATS: {row.get('ats_tipo', 'non specificato')} | {row['url_careers']}")
           PY
 
       - name: Esegui scraper in modalità test
