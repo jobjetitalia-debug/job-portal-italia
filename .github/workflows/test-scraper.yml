@@ -158,6 +158,12 @@ jobs:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
           if len(rows) < 7:
               raise SystemExit("Copertura campione insufficiente: solo %s offerte valide." % len(rows))
+          aziende_presenti = {r["azienda"] for r in rows}
+          if len(aziende_presenti) < 6:
+              raise SystemExit(
+                  "Copertura aziende insufficiente: %s su 7. Presenti: %s"
+                  % (len(aziende_presenti), ", ".join(sorted(aziende_presenti)))
+              )
 
           ids, urls = set(), set()
           for n, row in enumerate(rows, 1):
@@ -214,7 +220,7 @@ jobs:
                   except ValueError:
                       raise SystemExit("Data non ISO in riga %s: %s" % (n, row["data_pubblicazione"]))
 
-          aziende = len({r["azienda"] for r in rows})
+          aziende = len(aziende_presenti)
           print("CSV valido: %s offerte, %s aziende." % (len(rows), aziende))
           print("Controllati: duplicati, località, campi, contratto/orario, RAL e date.")
           for row in rows:
