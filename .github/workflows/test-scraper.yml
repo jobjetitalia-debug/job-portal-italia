@@ -95,7 +95,7 @@ jobs:
               raise SystemExit("Snam Workday: dettaglio annuncio incompleto.")
           print(f"Snam Workday: {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
 
-          webuild = "https://jobs.webuildgroup.com/?locale=it_IT"
+          webuild = "https://jobs.webuildgroup.com/go/LAVORA-CON-NOI-IN-ITALIA/9590301/?locale=it_IT"
           html, _ = scraper.scarica_pagina(webuild)
           if not html:
               raise SystemExit("Webuild: impossibile scaricare il job board.")
