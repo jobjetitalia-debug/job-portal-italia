@@ -17,7 +17,7 @@ AZ-015,E.ON,Energia & Utilities,Germania,https://www.eon.com/en/about-us/careers
 AZ-016,RWE,Energia & Utilities,Germania,https://www.rwe.com/en/career/,custom,SI
 AZ-017,Iberdrola,Energia & Utilities,Spagna,https://www.grupoviberdrola.com/careers,custom,SI
 AZ-018,Repsol,Energia & Utilities,Spagna,https://www.repsol.com/en/careers/index.cshtml,custom,SI
-AZ-019,Intesa Sanpaolo,Finance & Banking,Italia,https://www.intesasanpaolo.com/it/lavora-con-noi.html,custom,SI
+AZ-019,Intesa Sanpaolo,Finance & Banking,Italia,https://jobs.intesasanpaolo.com/viewalljobs/?locale=it_IT,custom,SI
 AZ-020,UniCredit,Finance & Banking,Italia,https://careers.unicredit.eu/,custom,SI
 AZ-021,Generali,Finance & Banking,Italia,https://www.generali.com/careers,custom,SI
 AZ-022,Banco BPM,Finance & Banking,Italia,https://gruppo.bancobpm.it/lavora-con-noi/,custom,SI
@@ -49,7 +49,7 @@ AZ-047,Dedagroup,Tech & Consulenza,Italia,https://www.deda.com/careers,custom,SI
 AZ-048,Tinexta Infocert,Tech & Consulenza,Italia,https://www.infocert.it/lavora-con-noi/,custom,SI
 AZ-049,Accenture Italia,Tech & Consulenza,Italia,https://www.accenture.com/it-it/careers,workday,SI
 AZ-050,Deloitte Italia,Tech & Consulenza,Italia,https://www2.deloitte.com/it/it/pages/careers/topics/careers.html,custom,SI
-AZ-051,PwC Italia,Tech & Consulenza,Italia,https://www.pwc.com/it/it/carriere.html,custom,SI
+AZ-051,PwC Italia,Tech & Consulenza,Italia,https://jobs-it.pwc.com/it/it/,custom,SI
 AZ-052,EY Italia,Tech & Consulenza,Italia,https://www.ey.com/it_it/careers,custom,SI
 AZ-053,KPMG Italia,Tech & Consulenza,Italia,https://kpmg.com/it/it/home/carriere.html,custom,SI
 AZ-054,Capgemini Italia,Tech & Consulenza,Italia,https://www.capgemini.com/it-it/carriere/,custom,SI
@@ -70,9 +70,9 @@ AZ-068,Prada Group,Moda & Luxury,Italia,https://www.pradagroup.com/it/careers.ht
 AZ-069,Moncler,Moda & Luxury,Italia,https://www.monclergroup.com/it/careers,custom,SI
 AZ-070,Brunello Cucinelli,Moda & Luxury,Italia,https://investor.brunellocucinelli.com/it/lavora-con-noi,custom,SI
 AZ-071,Salvatore Ferragamo,Moda & Luxury,Italia,https://group.ferragamo.com/it/careers,custom,SI
-AZ-072,Tod's Group,Moda & Luxury,Italia,https://www.todsgroup.com/it/lavora-con-noi,custom,SI
+AZ-072,Tod's Group,Moda & Luxury,Italia,https://jobs.todsgroup.com/?locale=it_IT,custom,SI
 AZ-073,Max Mara Fashion Group,Moda & Luxury,Italia,https://www.maxmarafashiongroup.com/it/careers,custom,SI
-AZ-074,OTB Group,Moda & Luxury,Italia,https://www.otb.net/it/careers/,custom,SI
+AZ-074,OTB Group,Moda & Luxury,Italia,https://careers.otb.net/,custom,SI
 AZ-075,Calzedonia Group,Moda & Luxury,Italia,https://www.calzedoniagroup.com/it/lavora-con-noi,custom,SI
 AZ-076,Golden Goose,Moda & Luxury,Italia,https://www.goldengoose.com/it/it/careers,custom,SI
 AZ-077,Zegna Group,Moda & Luxury,Italia,https://www.zegnagroup.com/it/careers/,custom,SI
@@ -89,10 +89,10 @@ AZ-087,Burberry,Moda & Luxury,Regno Unito,https://careers.burberry.com/,workday,
 AZ-088,Pandora,Moda & Luxury,Danimarca,https://pandoragroup.com/careers,workday,SI
 AZ-089,Chiesi Farmaceutici,Farmaceutico & Healthcare,Italia,https://careers.chiesi.com/search/,successfactors,SI
 AZ-090,Menarini,Farmaceutico & Healthcare,Italia,https://www.menarini.com/en-us/careers,custom,SI
-AZ-091,Recordati,Farmaceutico & Healthcare,Italia,https://www.recordati.com/it/lavora-con-noi/,custom,SI
+AZ-091,Recordati,Farmaceutico & Healthcare,Italia,https://careers.recordati.com/?locale=it_IT,custom,SI
 AZ-092,Dompe,Farmaceutico & Healthcare,Italia,https://www.dompe.com/en/careers,custom,SI
 AZ-093,Alfasigma,Farmaceutico & Healthcare,Italia,https://www.alfasigma.com/it/lavora-con-noi/,custom,SI
-AZ-094,Angelini Industries,Farmaceutico & Healthcare,Italia,https://www.angeliniindustries.com/it/careers,custom,SI
+AZ-094,Angelini Industries,Farmaceutico & Healthcare,Italia,https://www.angelinipharma.it/careers/posizioni-aperte/,custom,SI
 AZ-095,Bracco,Farmaceutico & Healthcare,Italia,https://www.bracco.com/en-us/careers,workday,SI
 AZ-096,Kedrion Biopharma,Farmaceutico & Healthcare,Italia,https://www.kedrion.com/careers,custom,SI
 AZ-097,Italfarmaco,Farmaceutico & Healthcare,Italia,https://www.italfarmaco.com/it/lavora-con-noi,custom,SI
@@ -127,8 +127,8 @@ AZ-125,Mercedes-Benz Group,Automotive,Germania,https://group.mercedes-benz.com/c
 AZ-126,Continental,Automotive,Germania,https://www.continental.com/en/careers/,custom,SI
 AZ-127,Ferrero,Food & Beverage,Italia,https://www.ferrerocareers.com/it/it/,custom,SI
 AZ-128,Barilla,Food & Beverage,Italia,https://www.barillagroup.com/it/carriere/,custom,SI
-AZ-129,Lavazza,Food & Beverage,Italia,https://www.lavazzagroup.com/it/carriere.html,custom,SI
-AZ-130,Campari Group,Food & Beverage,Italia,https://www.camparigroup.com/it/careers,workday,SI
+AZ-129,Lavazza,Food & Beverage,Italia,https://jobs.lavazza.com/content?locale=it_IT,custom,SI
+AZ-130,Campari Group,Food & Beverage,Italia,https://careers.camparigroup.com/job/,workday,SI
 AZ-131,Granarolo,Food & Beverage,Italia,https://www.granarologroup.it/lavora-con-noi,custom,SI
 AZ-132,Cremonini,Food & Beverage,Italia,https://www.cremonini.com/lavora-con-noi,custom,SI
 AZ-133,Amadori,Food & Beverage,Italia,https://www.amadori.it/lavora-con-noi,custom,SI
@@ -160,7 +160,7 @@ AZ-158,IKEA,Retail & GDO,Svezia,https://www.ikea.com/it/it/this-is-ikea/work-wit
 AZ-159,Decathlon,Retail & GDO,Francia,https://www.decathlon.it/lavora-con-noi,custom,SI
 AZ-160,Leroy Merlin Italia,Retail & GDO,Italia,https://lavoraconnoi.leroymerlin.it/,custom,SI
 AZ-161,Lidl Italia,Retail & GDO,Italia,https://lavoro.lidl.it/,custom,SI
-AZ-162,Aldi Italia,Retail & GDO,Italia,https://www.aldi.it/azienda/carriera.html,custom,SI
+AZ-162,Aldi Italia,Retail & GDO,Italia,https://carriera.aldi.it/,custom,SI
 AZ-163,Inditex / Zara,Retail & GDO,Spagna,https://www.inditexcareers.com/,custom,SI
 AZ-164,H&M Group,Retail & GDO,Svezia,https://career.hm.com/,custom,SI
 AZ-165,Prysmian,Manufacturing & Industry,Italia,https://www.prysmian.com/en/careers,workday,SI
