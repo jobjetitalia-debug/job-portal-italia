@@ -653,10 +653,73 @@ PAROLE_ESCLUSE = (
 )
 
 
+def estrai_url_jobposting_jsonld(base_url, html):
+    """
+    Recupera URL di annunci dai dati strutturati JobPosting.
+    Molti ATS pubblicano questi dati anche quando i link HTML
+    sono generati via JavaScript o non contengono parole chiave.
+    """
+    if not html:
+        return []
+
+    soup = BeautifulSoup(html, "html.parser")
+    risultati = []
+    visti = set()
+
+    def visita(dato):
+        if isinstance(dato, list):
+            for elemento in dato:
+                visita(elemento)
+            return
+
+        if not isinstance(dato, dict):
+            return
+
+        tipo = dato.get("@type", [])
+        if isinstance(tipo, str):
+            tipi = [tipo]
+        else:
+            tipi = tipo or []
+
+        if any(str(x).casefold() == "jobposting" for x in tipi):
+            candidati = [
+                dato.get("url"),
+                dato.get("mainEntityOfPage"),
+            ]
+            for candidato in candidati:
+                if isinstance(candidato, dict):
+                    candidato = candidato.get("@id") or candidato.get("url")
+                if isinstance(candidato, str) and candidato.strip():
+                    url = pulisci_url(urljoin(base_url, candidato.strip()))
+                    parsed = urlparse(url)
+                    if parsed.scheme in ("http", "https") and url not in visti:
+                        visti.add(url)
+                        risultati.append(url)
+
+        for valore in dato.values():
+            if isinstance(valore, (dict, list)):
+                visita(valore)
+
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            visita(json.loads(script.string or script.get_text()))
+        except (ValueError, TypeError):
+            continue
+
+    return risultati
+
+
 def scopri_link_offerte(base_url, html):
 
     if not html:
         return []
+
+    link_jsonld = estrai_url_jobposting_jsonld(base_url, html)
+    if link_jsonld:
+        log.info(
+            "JSON-LD JobPosting: %s annunci individuati",
+            len(link_jsonld),
+        )
 
     # Ashby pubblica gli annunci tramite una API pubblica.
     # Le pagine /{board} e /{board}?departmentId=... sono
@@ -719,8 +782,8 @@ def scopri_link_offerte(base_url, html):
                 )
             break
 
-    candidati = []
-    visti = set()
+    candidati = list(link_jsonld[:MAX_OFFERTE])
+    visti = set(candidati)
 
     for link in soup.find_all("a", href=True):
 
