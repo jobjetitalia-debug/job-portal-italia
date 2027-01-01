@@ -116,7 +116,7 @@ jobs:
           boards = {
               "Italgas SuccessFactors": "https://carriere.italgas.it/search/?createNewAlert=false&locationsearch=&optionsFacetsDD_customfield1=&optionsFacetsDD_customfield2=&q=",
               "KIKO Recruitee": "https://kikomilano.recruitee.com/",
-              "DiaSorin": "https://jobs.diasorin.com/?locale=it_IT",
+              "DiaSorin": "https://jobs.diasorin.com/search/",
           }
           for azienda, board in boards.items():
               html, _ = scraper.scarica_pagina(board)
