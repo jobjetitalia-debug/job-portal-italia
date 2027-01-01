@@ -100,7 +100,12 @@ jobs:
                       title=titolo_html(raw),
                       bytes_read=len(raw),
                   )
-                  item["esito"] = "BLOCCO_AUTOMAZIONE" if exc.code in (401, 403, 429) else "ERRORE_HTTP"
+                  if exc.code in (401, 403, 429):
+                      item["esito"] = "BLOCCO_AUTOMAZIONE"
+                  elif exc.code in (500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530):
+                      item["esito"] = "ERRORE_SERVER_EDGE"
+                  else:
+                      item["esito"] = "ERRORE_HTTP"
               except (URLError, TimeoutError, OSError, ssl.SSLError) as exc:
                   item.update(error=str(exc)[:240], esito="ERRORE_RETE")
               except Exception as exc:
