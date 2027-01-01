@@ -35,6 +35,19 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertEqual(scraper.normalizza_data("30/12/2026"), "2026-12-30")
         self.assertEqual(scraper.normalizza_data("non disponibile"), "")
 
+    def test_url_annuncio_vs_pagina_contenitore(self):
+        self.assertFalse(scraper.is_job_detail_url("https://www.airbus.com/en/careers"))
+        self.assertFalse(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
+        self.assertFalse(scraper.is_job_detail_url("https://jobs.zalando.com/en/our-culture/perks-and-benefits"))
+        self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
+        self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
+        self.assertTrue(scraper.is_job_detail_url("https://bendingspoons.hire.trakstar.com/jobs/fk06jac"))
+        self.assertTrue(scraper.is_job_detail_url("https://jobs.ashbyhq.com/satispay/45744663-4768-48d1-81c9-218eb54a2027"))
+
+    def test_rilevamento_board_workday(self):
+        self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
+        self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
+
 
 class TestRetribuzione(unittest.TestCase):
     def test_importi_europei(self):
