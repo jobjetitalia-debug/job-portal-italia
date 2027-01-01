@@ -1400,7 +1400,7 @@ def phenom_localita_fuori_europa(job):
         citta = citta.get("city") or citta.get("name") or citta.get("label") or ""
     paese_norm = normalizza_paese(str(paese))
     citta_norm = normalizza_paese(str(citta))
-    if paese_norm and paese_norm in PAESI_EXTRA_EUROPA:
+    if paese_norm and paese_norm in PAESI_EXTRA_EUROPEI:
         return True
     if citta_norm in CITTA_EXTRA_EUROPA:
         return True
