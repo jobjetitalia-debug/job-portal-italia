@@ -665,7 +665,7 @@ def scopri_link_offerte(base_url, html):
     for link in soup.find_all("a", href=True):
         href = urljoin(base_url, link["href"].strip())
         match = re.search(
-            r"https?://jobs\\.ashbyhq\\.com/([a-zA-Z0-9_-]+)",
+            r"https?://jobs\.ashbyhq\.com/([a-zA-Z0-9_-]+)",
             href,
             re.IGNORECASE,
         )
