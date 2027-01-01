@@ -49,9 +49,11 @@ LOG_FILE = Path("data/scraper.log")
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
     ),
-    "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-GB,en;q=0.9,it-IT,it;q=0.8",
+    "Upgrade-Insecure-Requests": "1",
 }
 
 CAMPI_CSV = [
