@@ -1028,7 +1028,7 @@ def chiama_gemini(client, prompt, tentativi=4):
 
             # Rispetta il Retry-After indicato da Google (es. "retry in 32s").
             retry_match = re.search(
-                r"retry in\\s+([0-9]+(?:\\.[0-9]+)?)s",
+                r"retry in\s+([0-9]+(?:\.[0-9]+)?)s",
                 str(exc),
                 re.IGNORECASE,
             )
