@@ -53,6 +53,16 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
 
+    def test_parser_xml_sitemap_deel_con_namespace(self):
+        xml = b'''<?xml version="1.0" encoding="UTF-8"?>
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://jobs.deel.com/klarna/job-details/12345</loc></url>
+        </urlset>'''
+        self.assertEqual(
+            scraper.estrai_loc_sitemap(xml),
+            ["https://jobs.deel.com/klarna/job-details/12345"],
+        )
+
     def test_metadata_workday_riutilizzati_senza_chiamata_http(self):
         url = "https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"
         scraper.WORKDAY_JOB_CACHE[url] = {
