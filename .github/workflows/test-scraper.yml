@@ -1,6 +1,11 @@
 name: Test controllato scraper JobJet
 
 on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - ".github/workflows/test-scraper.yml"
   workflow_dispatch:
     inputs:
       aziende:
