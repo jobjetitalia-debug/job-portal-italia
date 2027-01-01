@@ -67,6 +67,7 @@ CAMPI_CSV = [
     "dipartimento",
     "livello_seniority",
     "tipo_contratto",
+    "orario_lavoro",
     "ral_min_eur",
     "ral_max_eur",
     "ral_fascia",
@@ -256,6 +257,8 @@ class OffertaClassificata(BaseModel):
     livello_seniority: str | None = None
 
     tipo_contratto: str | None = None
+
+    orario_lavoro: str = "Non specificato"
 
     ral_min_eur: int | None = None
 
@@ -1496,28 +1499,14 @@ TESTO ANNUNCIO:
     return {
         "azienda": azienda,
         "titolo_offerta": titolo,
-        "stato_paese": risultato.stato_paese,
-        "citta": risultato.citta or "",
-        "modalita_lavoro": modalita,
-        "industry": (
-            industry_default
-            if risultato.industry in (
-                "",
-                "Altro / Non specificato",
-                "Non specificato",
-            ) and industry_default
-            else risultato.industry
-        ),
-        "dipartimento": (
-            risultato.dipartimento
-            or "Altro / Non specificato"
-        ),
-        "livello_seniority": (
-            risultato.livello_seniority or ""
-        ),
-        "tipo_contratto": (
-            risultato.tipo_contratto or ""
-        ),
+        "stato_paese": normalizza_paese_output(risultato.stato_paese),
+        "citta": normalizza_citta(risultato.citta or ""),
+        "modalita_lavoro": normalizza_modalita(modalita),
+        "industry": normalizza_industry(industry_default if risultato.industry in ("", "Altro / Non specificato", "Non specificato") and industry_default else risultato.industry),
+        "dipartimento": normalizza_dipartimento(risultato.dipartimento),
+        "livello_seniority": normalizza_seniority(risultato.livello_seniority),
+        "tipo_contratto": normalizza_contratto(risultato.tipo_contratto),
+        "orario_lavoro": normalizza_orario(risultato.orario_lavoro),
         "ral_min_eur": ral_min or "",
         "ral_max_eur": ral_max or "",
         "ral_fascia": calcola_fascia_ral(
