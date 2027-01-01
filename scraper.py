@@ -1195,6 +1195,30 @@ def chiama_gemini(client, prompt, tentativi=4):
                     f"Errore Gemini non recuperabile: {exc}"
                 ) from exc
 
+            # Una quota giornaliera esaurita non si risolve con retry:
+            # riprovare può solo sprecare tempo e generare altre richieste.
+            quota_giornaliera_esaurita = (
+                "429" in messaggio
+                and any(
+                    indicatore in messaggio
+                    for indicatore in (
+                        "per day",
+                        "per_day",
+                        "perday",
+                        "daily quota",
+                        "daily limit",
+                        "requests per day",
+                        "generatecontentrequestsperday",
+                    )
+                )
+            )
+
+            if quota_giornaliera_esaurita:
+                raise ErroreGemini(
+                    "Quota giornaliera Gemini esaurita. "
+                    "Interrompo subito lo scraper senza altri tentativi."
+                ) from exc
+
             retry = any(
                 x in messaggio
                 for x in (
