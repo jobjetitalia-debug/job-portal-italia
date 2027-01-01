@@ -354,6 +354,12 @@ CITTA_EXTRA_EUROPA = {
 }
 
 
+def data_pubblicazione_workday(url):
+    cached = WORKDAY_JOB_CACHE.get(pulisci_url(url), {})
+    valore = cached.get("postedOn") or cached.get("postedDate") or cached.get("datePosted") or ""
+    return normalizza_data(valore)
+
+
 def workday_localita_fuori_europa(url):
     """True solo quando i metadati Workday indicano con chiarezza una sede extraeuropea."""
     cached = WORKDAY_JOB_CACHE.get(pulisci_url(url), {})
@@ -2135,10 +2141,13 @@ def main():
                 pagine_scartate += 1
                 continue
 
-            data_pubblicazione = normalizza_data(
+            data_raw = (
                 classificazione.pop("data_pubblicazione", "")
                 or estrai_data_pubblicazione(html)
             )
+            if not data_raw and is_workday:
+                data_raw = data_pubblicazione_workday(url)
+            data_pubblicazione = normalizza_data(data_raw)
 
             risultato = {
                 "id_offerta": id_stabile(url),
