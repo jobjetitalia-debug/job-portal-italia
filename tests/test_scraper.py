@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from unittest.mock import Mock, patch
 
 import scraper
 
@@ -62,6 +63,17 @@ class TestNormalizzazione(unittest.TestCase):
     def test_rilevamento_board_workday(self):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
+
+    def test_retry_workday_su_http_429(self):
+        limitato = Mock(status_code=429, headers={"Retry-After": "1"})
+        riuscito = Mock(status_code=200, headers={})
+        riuscito.raise_for_status.return_value = None
+        with patch.object(scraper.SESSION, "post", side_effect=[limitato, riuscito]) as post:
+            with patch.object(scraper.time, "sleep") as sleep:
+                response = scraper.richiesta_workday_json("https://example.test/jobs", {"offset": 0})
+        self.assertIs(response, riuscito)
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_called_once_with(1.0)
 
     def test_pre_filtro_workday_sede_extraeuropea(self):
         url = "https://ag.wd3.myworkdayjobs.com/job/Riyadh/Engineer_JR123"
