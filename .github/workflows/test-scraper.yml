@@ -173,6 +173,15 @@ jobs:
               except Exception as exc:
                   errori.append(f"{azienda}: {exc}")
                   print(f"{azienda}: ERRORE | {exc}")
+                  if "Carlsberg" in azienda:
+                      try:
+                          pagina_diag, _ = scraper.scarica_pagina(board)
+                          soup_diag = scraper.BeautifulSoup(pagina_diag or "", "html.parser")
+                          print("CARLSBERG_DIAG_SCRIPT_SRC:", [x.get("src") for x in soup_diag.find_all("script", src=True)][:30])
+                          print("CARLSBERG_DIAG_JOB_LINKS:", [x.get("href") for x in soup_diag.find_all("a", href=True) if "job" in x.get("href", "").lower()][:50])
+                          print("CARLSBERG_DIAG_HTML:", (pagina_diag or "")[:5000])
+                      except Exception as diag_exc:
+                          print("CARLSBERG_DIAG_ERROR:", diag_exc)
           if errori:
               raise SystemExit("Smoke test con problemi:\\n" + "\\n".join(errori))
           PY
