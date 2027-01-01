@@ -724,6 +724,14 @@ def scopri_link_offerte(base_url, html):
     if not html:
         return []
 
+    link_deel = scopri_link_offerte_deel(base_url)
+    if link_deel:
+        return link_deel
+
+    link_workday = scopri_link_offerte_workday(base_url)
+    if link_workday:
+        return link_workday
+
     link_jsonld = estrai_url_jobposting_jsonld(base_url, html)
     if link_jsonld:
         log.info(
@@ -875,6 +883,175 @@ def scopri_link_offerte(base_url, html):
     return candidati
 
 
+
+
+def scopri_link_offerte_deel(base_url):
+    """
+    Deel pubblica i job board tenant su jobs.deel.com/{slug}.
+    Il sitemap pubblico contiene gli URL degli annunci; evita l'API
+    /api che il robots.txt del servizio esclude.
+    """
+    parsed = urlparse(base_url)
+    parti = [p for p in parsed.path.split("/") if p]
+    if parsed.netloc.lower() not in ("jobs.deel.com", "www.jobs.deel.com") or not parti:
+        return []
+    slug = parti[0]
+    sitemap_url = f"https://jobs.deel.com/{slug}/sitemap.xml"
+    try:
+        response = SESSION.get(sitemap_url, timeout=TIMEOUT)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "xml")
+        risultati = []
+        visti = set()
+        for loc in soup.find_all("loc"):
+            url = pulisci_url(loc.get_text(strip=True))
+            if "jobs.deel.com" in urlparse(url).netloc.lower() and "/job-details/" in url and url not in visti:
+                visti.add(url)
+                risultati.append(url)
+                if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                    break
+        log.info("Deel sitemap: %s annunci individuati per board %s", len(risultati), slug)
+        return risultati
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("Deel sitemap non disponibile per %s: %s", slug, exc)
+        return []
+
+
+def recupera_dati_annuncio_deel(url):
+    """
+    Estrae JobPosting JSON-LD o dati strutturati dalla pagina pubblica
+    Deel. Non interroga endpoint /api.
+    """
+    html, testo = scarica_pagina(url)
+    if not html:
+        return ""
+    soup = BeautifulSoup(html, "html.parser")
+    estratti = []
+    def visita(dato):
+        if isinstance(dato, list):
+            for x in dato:
+                visita(x)
+        elif isinstance(dato, dict):
+            tipo = dato.get("@type", [])
+            if isinstance(tipo, str):
+                tipo = [tipo]
+            if any(str(x).casefold() == "jobposting" for x in tipo):
+                for chiave in ("title", "description", "datePosted", "employmentType"):
+                    valore = dato.get(chiave)
+                    if valore:
+                        if chiave == "description":
+                            valore = BeautifulSoup(str(valore), "html.parser").get_text(" ", strip=True)
+                        estratti.append(f"{chiave}: {valore}")
+                luogo = dato.get("jobLocation")
+                if luogo:
+                    estratti.append("jobLocation: " + json.dumps(luogo, ensure_ascii=False))
+            for valore in dato.values():
+                if isinstance(valore, (dict, list)):
+                    visita(valore)
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            visita(json.loads(script.string or script.get_text()))
+        except (ValueError, TypeError):
+            continue
+    if estratti:
+        risultato = "\\n".join(estratti)
+        log.info("Deel JobPosting JSON-LD recuperato: %s caratteri | %s", len(risultato), url)
+        return risultato
+    return testo or ""
+
+
+def scopri_link_offerte_workday(base_url):
+    """
+    Usa il JSON CXS pubblico del career site Workday, lo stesso endpoint
+    usato dal sito per caricare le posizioni. Il limite documentato dal
+    frontend è 20 risultati per pagina.
+    """
+    parsed = urlparse(base_url)
+    host = parsed.netloc
+    match = re.match(r"^([a-z0-9-]+)\\.wd[0-9]+\\.myworkdayjobs\\.com$", host, re.I)
+    if not match:
+        return []
+    parti = [p for p in parsed.path.split("/") if p]
+    site = next((p for p in parti if not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", p)), "")
+    if not site:
+        return []
+    tenant = match.group(1)
+    api_url = f"https://{host}/wday/cxs/{tenant}/{site}/jobs"
+    risultati = []
+    offset = 0
+    try:
+        while len(risultati) < MAX_CANDIDATI_PER_AZIENDA:
+            response = SESSION.post(
+                api_url,
+                json={"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": ""},
+                headers={"Accept": "application/json", "Content-Type": "application/json"},
+                timeout=TIMEOUT,
+            )
+            response.raise_for_status()
+            payload = response.json()
+            jobs = payload.get("jobPostings") or []
+            if not jobs:
+                break
+            for job in jobs:
+                external = job.get("externalPath")
+                if external:
+                    risultati.append(urljoin(f"https://{host}", external))
+                    if len(risultati) >= MAX_CANDIDATI_PER_AZIENDA:
+                        break
+            offset += len(jobs)
+            total = payload.get("total") or 0
+            if len(jobs) < 20 or (total and offset >= total):
+                break
+            time.sleep(1)
+        log.info("Workday CXS API: %s annunci individuati per %s/%s", len(risultati), tenant, site)
+        return risultati
+    except (requests.RequestException, ValueError) as exc:
+        log.warning("Workday CXS API non disponibile per %s: %s", base_url, exc)
+        return []
+
+
+def recupera_dati_annuncio_workday(url):
+    """Recupera descrizione e metadati dalla API CXS del singolo annuncio Workday."""
+    parsed = urlparse(url)
+    match = re.match(r"^([a-z0-9-]+)\\.wd[0-9]+\\.myworkdayjobs\\.com$", parsed.netloc, re.I)
+    if not match:
+        return ""
+    parti = [p for p in parsed.path.split("/") if p]
+    try:
+        locale_index = next(i for i, p in enumerate(parti) if re.fullmatch(r"[a-z]{2}-[A-Z]{2}", p))
+        site = parti[locale_index + 1]
+    except (StopIteration, IndexError):
+        return ""
+    tenant = match.group(1)
+    # externalPath Workday inizia dal segmento /job/... dopo il nome del sito.
+    try:
+        job_index = parti.index("job", locale_index + 1)
+    except ValueError:
+        return ""
+    external_path = "/" + "/".join(parti[job_index:])
+    api_url = f"https://{parsed.netloc}/wday/cxs/{tenant}/{site}{external_path}"
+    try:
+        response = SESSION.get(api_url, headers={"Accept": "application/json"}, timeout=TIMEOUT)
+        response.raise_for_status()
+        payload = response.json()
+        info = payload.get("jobPostingInfo") or payload
+        descrizione = info.get("jobDescription") or info.get("jobDescriptionText") or ""
+        if descrizione:
+            descrizione = BeautifulSoup(str(descrizione), "html.parser").get_text(" ", strip=True)
+        campi = {
+            "Titolo": info.get("title"),
+            "Località": info.get("location") or info.get("locationText"),
+            "Descrizione": descrizione,
+            "Data pubblicazione": info.get("startDate"),
+            "Tipo contratto": info.get("timeType"),
+        }
+        testo = "\\n".join(f"{k}: {v}" for k, v in campi.items() if v not in (None, ""))
+        if testo:
+            log.info("Workday metadata recuperati | titolo=%s | testo=%s caratteri", info.get("title", ""), len(testo))
+        return testo
+    except (requests.RequestException, ValueError, AttributeError) as exc:
+        log.warning("Workday CXS detail non disponibile per %s: %s", url, exc)
+        return ""
 
 def recupera_dati_annuncio_ashby(url):
     """
@@ -1524,6 +1701,18 @@ def main():
             )
 
             html, testo = scarica_pagina(url)
+
+            # Deel e Workday hanno contenuti strutturati nelle rispettive
+            # pagine/API pubbliche; recuperali prima della classificazione.
+            host_annuncio = urlparse(url).netloc.lower()
+            if "jobs.deel.com" in host_annuncio:
+                testo_deel = recupera_dati_annuncio_deel(url)
+                if len(testo_deel) > len(testo or ""):
+                    testo = testo_deel
+            if re.match(r"^[a-z0-9-]+\\.wd[0-9]+\\.myworkdayjobs\\.com$", host_annuncio):
+                testo_workday = recupera_dati_annuncio_workday(url)
+                if len(testo_workday) > len(testo or ""):
+                    testo = testo_workday
 
             # Le pagine Ashby sono spesso renderizzate lato client:
             # in tal caso usa i dati ufficiali dell'API pubblica.
