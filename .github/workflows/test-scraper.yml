@@ -1,5 +1,5 @@
 
-name: JobJet Italia - Test Scraper 3 Aziende
+name: Test controllato scraper JobJet
 
 on:
   workflow_dispatch:
@@ -10,7 +10,6 @@ permissions:
 jobs:
   test-scraper:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
 
     steps:
       - name: Scarica repository
@@ -26,81 +25,184 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Controlla sintassi Python
-        run: python -m py_compile scraper.py
+      - name: Verifica sintassi Python
+        run: |
+          python -m py_compile scraper.py
 
-      - name: Seleziona 3 aziende attive
+      - name: Prepara test con massimo 3 aziende europee
         run: |
           python - <<'PY'
           import csv
+          import unicodedata
+          from pathlib import Path
 
-          percorso = "aziende_target.csv"
+          path = Path("aziende_target.csv")
 
-          with open(percorso, encoding="utf-8-sig", newline="") as f:
+          paesi = {
+              "italia", "italy",
+              "francia", "france",
+              "germania", "germany",
+              "spagna", "spain",
+              "portogallo", "portugal",
+              "paesi bassi", "netherlands", "holland",
+              "belgio", "belgium",
+              "irlanda", "ireland",
+              "austria",
+              "svizzera", "switzerland",
+              "regno unito", "united kingdom", "uk",
+              "svezia", "sweden",
+              "norvegia", "norway",
+              "danimarca", "denmark",
+              "finlandia", "finland",
+              "polonia", "poland",
+              "repubblica ceca", "czech republic", "czechia",
+              "romania",
+              "grecia", "greece",
+              "ungheria", "hungary",
+              "bulgaria",
+              "croazia", "croatia",
+              "slovenia",
+              "slovacchia", "slovakia",
+              "estonia",
+              "lettonia", "latvia",
+              "lituania", "lithuania",
+              "lussemburgo", "luxembourg",
+              "malta",
+              "cipro", "cyprus",
+              "islanda", "iceland",
+              "serbia",
+              "ucraina", "ukraine",
+              "moldavia", "moldova",
+              "albania",
+              "montenegro",
+              "macedonia del nord", "north macedonia",
+              "bosnia ed erzegovina", "bosnia and herzegovina",
+              "turchia", "turkey",
+              "georgia",
+              "russia"
+          }
+
+          def normalizza(value):
+              value = str(value or "").strip().lower()
+              value = unicodedata.normalize("NFKD", value)
+              value = "".join(
+                  c for c in value
+                  if not unicodedata.combining(c)
+              )
+              return " ".join(value.split())
+
+          with path.open("r", encoding="utf-8-sig", newline="") as f:
               reader = csv.DictReader(f)
-              intestazioni = reader.fieldnames
+              if not reader.fieldnames:
+                  raise SystemExit("CSV senza intestazioni.")
 
-              if not intestazioni:
-                  raise SystemExit("CSV senza intestazioni")
+              required = {
+                  "azienda", "stato_sede", "url_careers", "attiva"
+              }
+              missing = required - set(reader.fieldnames)
+              if missing:
+                  raise SystemExit(
+                      "Colonne mancanti nel CSV: " + ", ".join(sorted(missing))
+                  )
 
-              aziende = []
+              rows = list(reader)
+              selected = []
 
-              for riga in reader:
-                  stato = (riga.get("attiva") or "SI").strip().upper()
+              for row in rows:
+                  attiva = normalizza(row.get("attiva"))
+                  paese = normalizza(row.get("stato_sede"))
+                  url = str(row.get("url_careers") or "").strip()
 
-                  if stato not in ("NO", "FALSE", "0"):
-                      aziende.append(riga)
+                  if attiva not in {"1", "true", "si", "sì", "yes"}:
+                      continue
 
-                  if len(aziende) == 3:
+                  if paese not in paesi:
+                      continue
+
+                  if not url.startswith(("https://", "http://")):
+                      continue
+
+                  selected.append(row)
+
+                  if len(selected) == 3:
                       break
 
-          if not aziende:
-              raise SystemExit("Nessuna azienda attiva trovata")
+          if not selected:
+              raise SystemExit(
+                  "Nessuna azienda attiva con sede europea riconosciuta "
+                  "e URL careers valido."
+              )
 
-          with open(percorso, "w", encoding="utf-8-sig", newline="") as f:
-              writer = csv.DictWriter(f, fieldnames=intestazioni)
+          with path.open("w", encoding="utf-8", newline="") as f:
+              writer = csv.DictWriter(
+                  f,
+                  fieldnames=reader.fieldnames,
+                  extrasaction="ignore"
+              )
               writer.writeheader()
-              writer.writerows(aziende)
+              writer.writerows(selected)
 
-          print("Aziende selezionate:", len(aziende))
-
-          for azienda in aziende:
-              print("-", azienda.get("azienda", "Nome non disponibile"))
+          print("Aziende selezionate per il test:")
+          for row in selected:
+              print(
+                  "-", row.get("azienda"),
+                  "|", row.get("stato_sede"),
+                  "|", row.get("url_careers")
+              )
+          print("Totale aziende:", len(selected))
           PY
 
-      - name: Esegui test scraper
+      - name: Esegui scraper in modalità test
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: gemini-3.5-flash-lite
           MAX_OFFERTE_PER_AZIENDA: "5"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
-        run: python scraper.py
+        run: |
+          python scraper.py
 
-      - name: Controlla CSV prodotto
+      - name: Controlla risultati
         if: always()
         run: |
-          if [ -f data/offerte_classificate.csv ]; then
-            echo "CSV trovato."
-            python - <<'PY'
-          import csv
-
-          with open("data/offerte_classificate.csv", encoding="utf-8-sig", newline="") as f:
-              righe = list(csv.DictReader(f))
-
-          print("Offerte valide trovate:", len(righe))
-          PY
-          else
-            echo "CSV non prodotto."
+          if [ ! -f data/offerte_classificate.csv ]; then
+            echo "::error::Il file offerte_classificate.csv non è stato creato."
+            exit 1
           fi
 
-      - name: Carica risultati e log
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+
+          path = Path("data/offerte_classificate.csv")
+
+          with path.open("r", encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
+
+          print("Offerte presenti nel CSV:", len(rows))
+
+          if not rows:
+              print(
+                  "::warning::Test eseguito, ma non sono state "
+                  "classificate offerte."
+              )
+          else:
+              print("Prime offerte:")
+              for row in rows[:5]:
+                  print(
+                      "-", row.get("azienda"),
+                      "|", row.get("titolo_offerta"),
+                      "|", row.get("stato_paese")
+                  )
+          PY
+
+      - name: Carica risultati del test
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: risultati-test-scraper
           path: |
             data/offerte_classificate.csv
-            data/scraper.log
+            scraper.log
           if-no-files-found: warn
           retention-days: 7
