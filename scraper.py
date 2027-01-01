@@ -2043,8 +2043,9 @@ def main():
         raise RuntimeError("Il CSV aziende è vuoto")
 
     risultati = []
-    cache_precedente = leggi_cache_offerte()
-    cache_precedente.update(leggi_cache_classificazioni_valide())
+    cache_precedente = leggi_cache_classificazioni_valide()
+    # Il CSV appena generato è la fonte più recente quando una URL compare in entrambe le cache.
+    cache_precedente.update(leggi_cache_offerte())
     cache_scartate = leggi_cache_scartate()
     classificazioni_riutilizzate = 0
     classificazioni_gemini = 0
