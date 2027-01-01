@@ -1262,6 +1262,45 @@ def recupera_dati_annuncio_deel(url):
     return testo or ""
 
 
+def richiesta_workday_json(api_url, payload):
+    """Esegue richieste Workday con retry limitato su rate limit ed errori temporanei."""
+    ultimo_errore = None
+    for tentativo in range(3):
+        try:
+            response = SESSION.post(
+                api_url,
+                json=payload,
+                headers={"Accept": "application/json", "Content-Type": "application/json"},
+                timeout=TIMEOUT,
+            )
+            if response.status_code in {429, 500, 502, 503, 504}:
+                retry_after = response.headers.get("Retry-After", "")
+                try:
+                    attesa = max(1.0, min(float(retry_after), 30.0))
+                except (TypeError, ValueError):
+                    attesa = 2 ** (tentativo + 1)
+                if tentativo == 2:
+                    response.raise_for_status()
+                log.warning(
+                    "Workday temporaneamente non disponibile (HTTP %s). Nuovo tentativo %s/3 tra %.1f secondi.",
+                    response.status_code, tentativo + 2, attesa,
+                )
+                time.sleep(attesa)
+                continue
+            response.raise_for_status()
+            return response
+        except requests.RequestException as exc:
+            ultimo_errore = exc
+            if tentativo == 2:
+                raise
+            attesa = 2 ** (tentativo + 1)
+            log.warning("Errore temporaneo Workday: %s. Nuovo tentativo tra %s secondi.", exc, attesa)
+            time.sleep(attesa)
+    if ultimo_errore:
+        raise ultimo_errore
+    raise requests.RequestException("Workday non ha restituito una risposta valida")
+
+
 def scopri_link_offerte_workday(base_url):
     """
     Usa il JSON CXS pubblico del career site Workday, lo stesso endpoint
@@ -1283,13 +1322,10 @@ def scopri_link_offerte_workday(base_url):
     offset = 0
     try:
         while len(risultati) < MAX_CANDIDATI_PER_AZIENDA:
-            response = SESSION.post(
+            response = richiesta_workday_json(
                 api_url,
-                json={"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": ""},
-                headers={"Accept": "application/json", "Content-Type": "application/json"},
-                timeout=TIMEOUT,
+                {"appliedFacets": {}, "limit": 20, "offset": offset, "searchText": ""},
             )
-            response.raise_for_status()
             payload = response.json()
             jobs = payload.get("jobPostings") or []
             if not jobs:
