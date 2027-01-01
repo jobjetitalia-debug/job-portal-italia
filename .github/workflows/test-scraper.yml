@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jobjet-scraper-test
+  group: jobjet-gemini-api
   cancel-in-progress: false
 
 jobs:
@@ -33,8 +33,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verifica sintassi Python
-        run: python -m py_compile scraper.py
+      - name: Verifica sintassi e test unitari
+        run: |
+          python -m py_compile scraper.py
+          python -m unittest discover -s tests -v
 
       - name: Verifica secret Gemini
         env:
@@ -101,56 +103,90 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_MODEL: gemini-3.5-flash-lite
-          GEMINI_MIN_INTERVAL: "4.5"
+          GEMINI_MIN_INTERVAL: "4.2"
           MAX_OFFERTE_PER_AZIENDA: "5"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
           ALLOW_EMPTY_RESULTS: "true"
         run: python scraper.py
 
-      - name: Verifica risultati
+      - name: Verifica qualità dei risultati
         if: always()
         run: |
           python - <<'PY'
           import csv
+          from datetime import date
           from pathlib import Path
+          import scraper
 
           path = Path("data/offerte_classificate.csv")
           if not path.exists():
               raise SystemExit("ERRORE: data/offerte_classificate.csv non generato.")
 
-          colonne_attese = {
-              "id_offerta", "azienda", "titolo_offerta",
-              "stato_paese", "url_annuncio", "fonte_careers"
+          attese = {
+              "id_offerta", "azienda", "titolo_offerta", "stato_paese",
+              "citta", "modalita_lavoro", "industry", "dipartimento",
+              "livello_seniority", "tipo_contratto", "orario_lavoro",
+              "ral_min_eur", "ral_max_eur", "ral_fascia",
+              "data_pubblicazione", "url_annuncio", "fonte_careers",
           }
-
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
               colonne = set(reader.fieldnames or [])
               rows = list(reader)
 
-          mancanti = colonne_attese - colonne
+          mancanti = attese - colonne
           if mancanti:
-              raise SystemExit(
-                  "ERRORE: colonne CSV mancanti: " + ", ".join(sorted(mancanti))
-              )
+              raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
+          if len(rows) < 7:
+              raise SystemExit("Copertura campione insufficiente: solo %s offerte valide." % len(rows))
 
-          print("CSV generato correttamente.")
-          print("Numero offerte europee valide:", len(rows))
+          ids, urls = set(), set()
+          for n, row in enumerate(rows, 1):
+              for campo in ("id_offerta", "azienda", "titolo_offerta", "stato_paese", "url_annuncio", "fonte_careers"):
+                  if not (row.get(campo) or "").strip():
+                      raise SystemExit("Riga %s: campo obbligatorio vuoto: %s" % (n, campo))
+              if row["id_offerta"] in ids:
+                  raise SystemExit("ID duplicato: " + row["id_offerta"])
+              if row["url_annuncio"] in urls:
+                  raise SystemExit("URL duplicato: " + row["url_annuncio"])
+              ids.add(row["id_offerta"])
+              urls.add(row["url_annuncio"])
+              if not row["url_annuncio"].startswith(("https://", "http://")):
+                  raise SystemExit("URL annuncio non valido: " + row["url_annuncio"])
+              if not scraper.paese_europeo(row["stato_paese"]):
+                  raise SystemExit("Paese non europeo/non riconosciuto: " + row["stato_paese"])
+              if row["stato_paese"] != scraper.normalizza_paese_output(row["stato_paese"]):
+                  raise SystemExit("Paese non normalizzato: " + row["stato_paese"])
+              if row["modalita_lavoro"] not in {"Da remoto", "Ibrido", "In sede", "Non specificata"}:
+                  raise SystemExit("Modalità non valida: " + row["modalita_lavoro"])
+              if row["tipo_contratto"] in {"Full-time", "Part-time", "Full time", "Part time"}:
+                  raise SystemExit("Orario di lavoro inserito erroneamente nel campo contratto.")
+              for campo in ("ral_min_eur", "ral_max_eur"):
+                  if row[campo]:
+                      try:
+                          valore = int(row[campo])
+                      except ValueError:
+                          raise SystemExit("RAL non numerica in riga %s: %s" % (n, campo))
+                      if scraper.valida_importo_ral(valore) is None:
+                          raise SystemExit("RAL fuori intervallo plausibile in riga %s: %s" % (n, campo))
+              minimo = int(row["ral_min_eur"]) if row["ral_min_eur"] else None
+              massimo = int(row["ral_max_eur"]) if row["ral_max_eur"] else None
+              if minimo is not None and massimo is not None and minimo > massimo:
+                  raise SystemExit("RAL min maggiore della max in riga %s" % n)
+              if row["ral_fascia"] != scraper.calcola_fascia_ral(minimo, massimo):
+                  raise SystemExit("Fascia RAL incoerente in riga %s" % n)
+              if row["data_pubblicazione"]:
+                  try:
+                      date.fromisoformat(row["data_pubblicazione"])
+                  except ValueError:
+                      raise SystemExit("Data non ISO in riga %s: %s" % (n, row["data_pubblicazione"]))
 
-          if rows:
-              for row in rows[:25]:
-                  print(
-                      "-", row.get("azienda", ""),
-                      "|", row.get("titolo_offerta", ""),
-                      "|", row.get("stato_paese", ""),
-                      "|", row.get("url_annuncio", ""),
-                  )
-          else:
-              print(
-                  "TEST TECNICO SUPERATO: nessuna offerta europea valida "
-                  "trovata nelle aziende campione in questa esecuzione."
-              )
+          aziende = len({r["azienda"] for r in rows})
+          print("CSV valido: %s offerte, %s aziende." % (len(rows), aziende))
+          print("Controllati: duplicati, località, campi, contratto/orario, RAL e date.")
+          for row in rows:
+              print("- %s | %s | %s | RAL %s" % (row["azienda"], row["titolo_offerta"], row["stato_paese"], row["ral_fascia"]))
           PY
 
       - name: Carica log e risultati del test
