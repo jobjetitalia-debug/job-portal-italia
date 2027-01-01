@@ -26,7 +26,9 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertEqual(scraper.normalizza_dipartimento("Engineering / IT"), "Ingegneria e IT")
         self.assertEqual(scraper.normalizza_seniority("Mid-level"), "Mid")
         self.assertEqual(scraper.normalizza_contratto("Permanent"), "Tempo indeterminato")
+        self.assertEqual(scraper.normalizza_contratto("Full-time"), "Non specificato")
         self.assertEqual(scraper.normalizza_orario("Part-time"), "Part-time")
+        self.assertEqual(scraper.normalizza_orario("Full-time"), "Tempo pieno")
 
     def test_data_iso(self):
         self.assertEqual(scraper.normalizza_data("2026-12-30T09:30:00+00:00"), "2026-12-30")
