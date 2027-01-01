@@ -1337,7 +1337,7 @@ def estrai_config_phenom(html, base_url):
     site_match = re.search(r'"siteType"\s*:\s*"([^"]+)"', html, re.I)
     widget_match = re.search(r'"widgetApiEndpoint"\s*:\s*"([^"]+)"', html, re.I)
     token_match = re.search(
-        r"(?:csrfToken|csrf-token)\s*[:=]\s*['"]([^'"]+)",
+        r"(?:csrfToken|csrf-token)\s*[:=]\s*['\"]([^'\"]+)",
         html,
         re.I,
     )
