@@ -58,6 +58,7 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/en_US/careers/Home"))
         self.assertFalse(scraper.is_job_detail_url("https://www.enel.com/careers/teams"))
         self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobOpeningsLegal"))
+        self.assertFalse(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobOpeningsItaly"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.enel.com/it_IT/careers/JobDetail/24742?team=Commercial"))
         self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
