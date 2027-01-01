@@ -149,7 +149,7 @@ jobs:
               "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
               "Avolta SuccessFactors": "https://careers.avoltaworld.com/search/",
               "Danone": "https://careers.danone.com/en-global/jobs",
-              "Carlsberg SuccessFactors": "https://careers.carlsberg.com/viewalljobs/?locale=it_IT",
+              "Carlsberg SuccessFactors": "https://careers.carlsberg.com/search/?q=&locationsearch=&startrow=0&locale=it_IT",
               "Alstom SuccessFactors": "https://jobsearch.alstom.com/search/",
           }
           errori = []
