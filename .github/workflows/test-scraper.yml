@@ -1,9 +1,10 @@
 name: Test controllato scraper JobJet
 
 on:
-  # Esecuzione solo manuale: evitare chiamate Gemini automatiche
-  # a ogni modifica del codice o dei file di configurazione.
   workflow_dispatch:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
 
 permissions:
   contents: read
@@ -59,6 +60,8 @@ jobs:
           import csv
           from pathlib import Path
 
+          Path("data/offerte_classificate.csv").unlink(missing_ok=True)
+          Path("data/scraper.log").unlink(missing_ok=True)
           path = Path("aziende_target.csv")
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
