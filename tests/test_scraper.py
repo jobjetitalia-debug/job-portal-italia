@@ -52,6 +52,8 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_job_detail_url("https://careers.example.com/careers/senior-software-engineer"))
         self.assertFalse(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_job_detail_url("https://jobs.zalando.com/en/our-culture/perks-and-benefits"))
+        self.assertFalse(scraper.is_job_detail_url("https://careers.example.com/careers/benefits"))
+        self.assertFalse(scraper.is_job_detail_url("https://careers.example.com/careers/interview-process"))
         self.assertTrue(scraper.is_job_detail_url("https://ag.wd3.myworkdayjobs.com/en-US/Airbus/job/Munich/Engineer"))
         self.assertTrue(scraper.is_job_detail_url("https://jobs.zalando.com/en/jobs/2726682-role"))
         self.assertTrue(scraper.is_job_detail_url("https://bendingspoons.hire.trakstar.com/jobs/fk06jac"))
