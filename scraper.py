@@ -27,10 +27,11 @@ from pydantic import BaseModel, Field
 # ============================================================
 
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+CACHE_VERSION = "2"  # Incrementare quando cambiano prompt o regole di classificazione.
 
 MAX_OFFERTE = int(os.getenv("MAX_OFFERTE_PER_AZIENDA", "10"))
 # Analizza più candidati per trovare offerte europee oltre i primi risultati.
-MAX_CANDIDATI_PER_AZIENDA = max(MAX_OFFERTE * 5, 25)
+MAX_CANDIDATI_PER_AZIENDA = max(MAX_OFFERTE * 3, 15)
 TIMEOUT = int(os.getenv("HTTP_TIMEOUT", "20"))
 PAUSA = float(os.getenv("PAUSA_RICHIESTE", "0.5"))
 # Gemini Free consente 15 richieste/minuto: manteniamo un margine di sicurezza.
@@ -72,6 +73,7 @@ CAMPI_CSV = [
     "ral_min_eur",
     "ral_max_eur",
     "ral_fascia",
+    "hash_contenuto",
 ]
 
 
@@ -302,6 +304,18 @@ def normalizza_orario(orario):
              "part time": "Part-time", "parttime": "Part-time", "shift": "Su turni",
              "shifts": "Su turni", "flexible": "Flessibile"}
     return alias.get(chiave, "Non specificato" if not valore else valore)
+def hash_contenuto_offerta(azienda, industry, paese, testo):
+    elementi = (
+        CACHE_VERSION,
+        normalizza_testo(azienda),
+        normalizza_testo(industry),
+        normalizza_testo(paese),
+        normalizza_testo(testo)[:18000],
+    )
+    base = "|".join(elementi)
+    return hashlib.sha256(base.encode("utf-8")).hexdigest()
+
+
 def normalizza_data(valore):
     valore = normalizza_testo(valore)
     if not valore:
@@ -1683,6 +1697,21 @@ def leggi_aziende(path):
 # SALVATAGGIO
 # ============================================================
 
+def leggi_cache_offerte():
+    if not OUTPUT_FILE.exists():
+        return {}
+    cache = {}
+    try:
+        with OUTPUT_FILE.open("r", encoding="utf-8-sig", newline="") as file:
+            for row in csv.DictReader(file):
+                url = pulisci_url(row.get("url_annuncio") or "")
+                if url and row.get("hash_contenuto"):
+                    cache[url] = row
+    except (OSError, csv.Error) as exc:
+        log.warning("Cache offerte precedente non leggibile: %s", exc)
+    return cache
+
+
 def salva_csv(risultati):
 
     OUTPUT_FILE.parent.mkdir(
@@ -1745,6 +1774,10 @@ def main():
         raise RuntimeError("Il CSV aziende è vuoto")
 
     risultati = []
+    cache_precedente = leggi_cache_offerte()
+    classificazioni_riutilizzate = 0
+    classificazioni_gemini = 0
+    log.info("Offerte precedenti disponibili per riuso: %s", len(cache_precedente))
 
     ultimo_controllo = datetime.now(
         timezone.utc
@@ -1885,31 +1918,43 @@ def main():
                 continue
 
             pagine_analizzate += 1
-            log.info("Contenuto annuncio: %s caratteri | %s", len(testo), url)
+            hash_contenuto = hash_contenuto_offerta(azienda, industry, paese, testo)
+            precedente = cache_precedente.get(pulisci_url(url))
+            campi_cache = (
+                "azienda", "titolo_offerta", "stato_paese", "citta",
+                "modalita_lavoro", "industry", "dipartimento",
+                "livello_seniority", "tipo_contratto", "orario_lavoro",
+                "ral_min_eur", "ral_max_eur", "ral_fascia",
+                "data_pubblicazione", "url_annuncio",
+            )
 
-            try:
-
-                classificazione = classifica_offerta(
-                    client,
-                    azienda,
-                    industry,
-                    paese,
-                    url,
-                    testo,
-                )
-
-            except ErroreGemini:
-                raise
-
-            except Exception as exc:
-
-                log.exception(
-                    "Errore classificazione %s: %s",
-                    url,
-                    exc,
-                )
-
-                continue
+            if (
+                precedente
+                and precedente.get("hash_contenuto") == hash_contenuto
+                and all(campo in precedente for campo in campi_cache)
+            ):
+                classificazione = {campo: precedente.get(campo, "") for campo in campi_cache}
+                classificazione["azienda"] = azienda
+                classificazione["url_annuncio"] = url
+                classificazioni_riutilizzate += 1
+                log.info("Contenuto invariato: riuso classificazione precedente, chiamata Gemini saltata | %s", url)
+            else:
+                log.info("Contenuto annuncio: %s caratteri | %s", len(testo), url)
+                try:
+                    classificazione = classifica_offerta(
+                        client,
+                        azienda,
+                        industry,
+                        paese,
+                        url,
+                        testo,
+                    )
+                    classificazioni_gemini += 1
+                except ErroreGemini:
+                    raise
+                except Exception as exc:
+                    log.exception("Errore classificazione %s: %s", url, exc)
+                    continue
 
             if classificazione is None:
 
@@ -1928,6 +1973,7 @@ def main():
                 "attiva": "SI",
                 **classificazione,
                 "fonte_careers": url_careers,
+                "hash_contenuto": hash_contenuto,
             }
 
             risultati.append(risultato)
@@ -1965,6 +2011,8 @@ def main():
     log.info("Aziende escluse geograficamente: %s", aziende_escluse)
     log.info("Pagine annuncio analizzate: %s", pagine_analizzate)
     log.info("Pagine scartate: %s", pagine_scartate)
+    log.info("Classificazioni Gemini eseguite: %s", classificazioni_gemini)
+    log.info("Classificazioni riutilizzate dalla cache: %s", classificazioni_riutilizzate)
     log.info("Offerte europee valide: %s", len(risultati_finali))
     log.info("=" * 55)
 
