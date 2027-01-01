@@ -658,7 +658,66 @@ def scopri_link_offerte(base_url, html):
     if not html:
         return []
 
+    # Ashby pubblica gli annunci tramite una API pubblica.
+    # Le pagine /{board} e /{board}?departmentId=... sono
+    # pagine di reparto, non annunci individuali.
     soup = BeautifulSoup(html, "html.parser")
+    for link in soup.find_all("a", href=True):
+        href = urljoin(base_url, link["href"].strip())
+        match = re.search(
+            r"https?://jobs\\.ashbyhq\\.com/([a-zA-Z0-9_-]+)",
+            href,
+            re.IGNORECASE,
+        )
+        if match:
+            board = match.group(1)
+            api_url = (
+                "https://api.ashbyhq.com/posting-api/job-board/"
+                + board
+            )
+            try:
+                response = SESSION.get(
+                    api_url,
+                    timeout=TIMEOUT,
+                    headers={"Accept": "application/json"},
+                )
+                response.raise_for_status()
+                payload = response.json()
+                jobs = payload.get("jobs", [])
+                risultati = []
+                visti_api = set()
+                for job in jobs:
+                    job_url = (
+                        job.get("jobUrl")
+                        or job.get("applyUrl")
+                        or ""
+                    ).strip()
+                    if (
+                        job_url.startswith(("https://", "http://"))
+                        and job_url not in visti_api
+                    ):
+                        visti_api.add(job_url)
+                        risultati.append(pulisci_url(job_url))
+                    if len(risultati) >= MAX_OFFERTE:
+                        break
+                if risultati:
+                    log.info(
+                        "Ashby API: %s annunci individuali trovati per board %s",
+                        len(risultati),
+                        board,
+                    )
+                    return risultati
+                log.warning(
+                    "Ashby API raggiunta ma nessun annuncio trovato per board %s",
+                    board,
+                )
+            except (requests.RequestException, ValueError) as exc:
+                log.warning(
+                    "Ashby API non disponibile per board %s: %s",
+                    board,
+                    exc,
+                )
+            break
 
     candidati = []
     visti = set()
@@ -673,15 +732,32 @@ def scopri_link_offerte(base_url, html):
             continue
 
         url = pulisci_url(urljoin(base_url, href))
-
         parsed = urlparse(url)
 
         if parsed.scheme not in ("http", "https"):
             continue
 
         lower = url.lower()
+        path = parsed.path.rstrip("/").lower()
 
         if any(parola in lower for parola in PAROLE_ESCLUSE):
+            continue
+
+        # Scarta pagine contenitore e filtri, non annunci.
+        if path in {
+            "/jobs",
+            "/en/jobs",
+            "/job-areas",
+            "/en/job-areas",
+            "/saved-jobs",
+            "/en/jobs/saved-jobs",
+        }:
+            continue
+
+        if parsed.query and any(
+            key in parsed.query.lower()
+            for key in ("departmentid=", "experience=", "location=")
+        ) and path.endswith("/jobs"):
             continue
 
         if any(
@@ -697,11 +773,7 @@ def scopri_link_offerte(base_url, html):
         ):
             continue
 
-        testo_link = link.get_text(
-            " ",
-            strip=True,
-        ).lower()
-
+        testo_link = link.get_text(" ", strip=True).lower()
         riconoscibile = (
             any(parola in lower for parola in PAROLE_JOB)
             or any(
@@ -721,7 +793,6 @@ def scopri_link_offerte(base_url, html):
         )
 
         if riconoscibile and url not in visti:
-
             visti.add(url)
             candidati.append(url)
 
