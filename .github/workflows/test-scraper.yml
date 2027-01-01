@@ -59,6 +59,7 @@ jobs:
 
           Path("data/offerte_classificate.csv").unlink(missing_ok=True)
           Path("data/classificazioni_scartate.json").unlink(missing_ok=True)
+          Path("data/classificazioni_valide.json").unlink(missing_ok=True)
           Path("data/scraper.log").unlink(missing_ok=True)
           path = Path("aziende_target.csv")
           with path.open("r", encoding="utf-8-sig", newline="") as file:
