@@ -10,6 +10,10 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertFalse(scraper.paese_europeo("United States"))
         self.assertEqual(scraper.normalizza_paese_output("Germany"), "Germania")
         self.assertEqual(scraper.normalizza_paese_output("Luxembourg"), "Lussemburgo")
+        self.assertEqual(scraper.normalizza_paese_output("The Netherlands"), "Paesi Bassi")
+        self.assertEqual(scraper.normalizza_paese_output("England"), "Regno Unito")
+        self.assertEqual(scraper.normalizza_paese_output("Vatican City"), "Città del Vaticano")
+        self.assertTrue(scraper.paese_europeo("Città del Vaticano"))
 
     def test_citta(self):
         self.assertEqual(scraper.normalizza_citta("Milan"), "Milano")
