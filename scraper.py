@@ -968,6 +968,10 @@ def is_job_detail_url(url):
     if not segmenti:
         return False
 
+    # Recruitee pubblica i singoli annunci nel percorso /o/{slug}.
+    if host.endswith(".recruitee.com") and len(segmenti) >= 2 and segmenti[0] == "o":
+        return True
+
     pagine_informative = {
         "about", "about-us", "benefits", "perks-and-benefits", "culture",
         "our-culture", "life-at", "life-at-company", "faq", "contact",
