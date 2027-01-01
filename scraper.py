@@ -1517,8 +1517,11 @@ Executive, Internship oppure Non specificato.
 
 CONTRATTO:
 Tempo indeterminato, Tempo determinato, Stage,
-Apprendistato, Part-time, Full-time, Freelance,
-P.IVA, Consulenza oppure Non specificato.
+Apprendistato, Freelance, P.IVA, Consulenza oppure Non specificato.
+Non inserire Full-time o Part-time in questo campo.
+
+ORARIO DI LAVORO:
+Tempo pieno, Part-time, Su turni, Flessibile oppure Non specificato.
 
 RAL:
 - Solo euro annui lordi.
@@ -1570,14 +1573,16 @@ TESTO ANNUNCIO:
 
         return None
 
-    # Anche il Paese della posizione deve essere europeo.
-    if not paese_europeo(risultato.stato_paese):
+    paese_offerta = normalizza_paese_output(risultato.stato_paese)
+
+    # La sede del datore di lavoro non determina il mercato della posizione.
+    if not paese_europeo(paese_offerta):
 
         log.warning(
             "OFFERTA ESCLUSA: Paese non europeo o non verificato "
             "| %s | Paese: %s | %s",
             azienda,
-            risultato.stato_paese,
+            paese_offerta,
             url,
         )
 
@@ -1611,7 +1616,7 @@ TESTO ANNUNCIO:
     return {
         "azienda": azienda,
         "titolo_offerta": titolo,
-        "stato_paese": normalizza_paese_output(risultato.stato_paese),
+        "stato_paese": paese_offerta,
         "citta": normalizza_citta(risultato.citta or ""),
         "modalita_lavoro": normalizza_modalita(modalita),
         "industry": normalizza_industry(industry_default if risultato.industry in ("", "Altro / Non specificato", "Non specificato") and industry_default else risultato.industry),
@@ -1768,23 +1773,6 @@ def main():
             "",
         )
 
-        # Controllo geografico prima di scaricare pagine.
-        if not paese_europeo(paese):
-
-            aziende_escluse += 1
-
-            log.warning(
-                "[%s/%s] AZIENDA ESCLUSA: "
-                "Paese sede non europeo o non verificato "
-                "| %s | %s",
-                indice,
-                len(aziende),
-                azienda,
-                paese,
-            )
-
-            continue
-
         url_careers = (
             azienda_row.get("url_careers")
             or azienda_row.get("url")
@@ -1927,10 +1915,8 @@ def main():
                 pagine_scartate += 1
                 continue
 
-            data_pubblicazione = (
-                classificazione.pop(
-                    "data_pubblicazione"
-                )
+            data_pubblicazione = normalizza_data(
+                classificazione.pop("data_pubblicazione", "")
                 or estrai_data_pubblicazione(html)
             )
 
