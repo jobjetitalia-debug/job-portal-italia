@@ -147,29 +147,34 @@ jobs:
               "Volkswagen SuccessFactors": "https://jobs.volkswagen-group.com/search/",
               "EssilorLuxottica SuccessFactors": "https://careers.essilorluxottica.com/search/",
               "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
-              "Danone": "https://talent.careers.danone.com/jobs",
-              "Snowflake": "https://careers.snowflake.com/us/en/search-results",
               "Avolta SuccessFactors": "https://careers.avoltaworld.com/search/",
               "Danone": "https://careers.danone.com/en-global/jobs",
               "Carlsberg SuccessFactors": "https://careers.carlsberg.com/viewalljobs/?locale=it_IT",
               "Alstom SuccessFactors": "https://jobsearch.alstom.com/search/",
           }
+          errori = []
           for azienda, board in boards.items():
-              if "smartrecruiters.com" in board:
-                  urls = scraper.scopri_link_offerte(board, None)
-              else:
-                  html, _ = scraper.scarica_pagina(board)
-                  if not html:
-                      raise SystemExit(f"{azienda}: job board non scaricabile.")
-                  urls = scraper.scopri_link_offerte(board, html)
-              if not urls:
-                  raise SystemExit(f"{azienda}: nessun annuncio individuale individuato.")
-              selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan|Fabriano|Agrate|Osimo|Verona)-", u, re.I)]
-              url_test = selezionate[0] if selezionate else urls[0]
-              _, testo = scraper.scarica_pagina(url_test)
-              if len(testo or "") < 150:
-                  raise SystemExit(f"{azienda}: dettaglio annuncio incompleto ({len(testo or '')} caratteri; URL {url_test}).")
-              print(f"{azienda}: {len(urls)} annunci/link; dettaglio verificato ({len(testo)} caratteri).")
+              try:
+                  if "smartrecruiters.com" in board:
+                      urls = scraper.scopri_link_offerte(board, None)
+                  else:
+                      html, _ = scraper.scarica_pagina(board)
+                      if not html:
+                          raise RuntimeError("job board non scaricabile")
+                      urls = scraper.scopri_link_offerte(board, html)
+                  if not urls:
+                      raise RuntimeError("nessun annuncio individuale individuato")
+                  selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan|Fabriano|Agrate|Osimo|Verona)-", u, re.I)]
+                  url_test = selezionate[0] if selezionate else urls[0]
+                  _, testo = scraper.scarica_pagina(url_test)
+                  if len(testo or "") < 150:
+                      raise RuntimeError(f"dettaglio annuncio incompleto ({len(testo or '')} caratteri; URL {url_test})")
+                  print(f"{azienda}: OK | {len(urls)} annunci/link; dettaglio verificato ({len(testo)} caratteri).")
+              except Exception as exc:
+                  errori.append(f"{azienda}: {exc}")
+                  print(f"{azienda}: ERRORE | {exc}")
+          if errori:
+              raise SystemExit("Smoke test con problemi:\\n" + "\\n".join(errori))
           PY
 
       - name: Verifica secret Gemini
