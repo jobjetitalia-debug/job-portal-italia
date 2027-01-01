@@ -127,6 +127,29 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertTrue(scraper.is_oracle_url(board))
         scraper.ORACLE_JOB_CACHE.clear()
 
+    def test_smartrecruiters_api_discovery(self):
+        response = Mock()
+        response.json.return_value = {
+            "totalFound": 2,
+            "content": [
+                {"id": "743999000001", "name": "Data Analyst"},
+                {"id": "743999000002", "name": "HR Specialist"},
+            ],
+        }
+        response.raise_for_status.return_value = None
+        board = "https://careers.smartrecruiters.com/MaxMaraFashionGroup/"
+        with patch.object(scraper.SESSION, "get", return_value=response) as get:
+            urls = scraper.scopri_link_offerte_smartrecruiters(board)
+
+        self.assertEqual(len(urls), 2)
+        self.assertEqual(
+            urls[0],
+            "https://jobs.smartrecruiters.com/MaxMaraFashionGroup/743999000001",
+        )
+        self.assertEqual(get.call_count, 1)
+        self.assertTrue(scraper.is_job_detail_url(urls[0]))
+        scraper.SMARTRECRUITERS_JOB_CACHE.clear()
+
     def test_greenhouse_datadog_api_e_metadata(self):
         risposta = Mock()
         risposta.json.return_value = {
