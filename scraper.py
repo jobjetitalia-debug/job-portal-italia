@@ -46,6 +46,7 @@ WORKDAY_JOB_CACHE = {}
 INPUT_FILE = Path("aziende_target.csv")
 OUTPUT_FILE = Path("data/offerte_classificate.csv")
 SCARTI_CACHE_FILE = Path("data/classificazioni_scartate.json")
+CACHE_VALIDE_FILE = Path("data/classificazioni_valide.json")
 LOG_FILE = Path("data/scraper.log")
 
 HEADERS = {
@@ -1924,6 +1925,35 @@ def leggi_cache_offerte():
     return cache
 
 
+def leggi_cache_classificazioni_valide():
+    """Carica classificazioni valide persistenti, anche se un run non ha ritrovato l'annuncio."""
+    if not CACHE_VALIDE_FILE.exists():
+        return {}
+    try:
+        with CACHE_VALIDE_FILE.open("r", encoding="utf-8") as file:
+            dati = json.load(file)
+        if isinstance(dati, dict):
+            return {
+                pulisci_url(url): riga
+                for url, riga in dati.items()
+                if isinstance(url, str)
+                and isinstance(riga, dict)
+                and isinstance(riga.get("hash_contenuto"), str)
+            }
+    except (OSError, json.JSONDecodeError) as exc:
+        log.warning("Cache classificazioni valide non leggibile: %s", exc)
+    return {}
+
+
+def salva_cache_classificazioni_valide(cache):
+    """Salva atomicamente le classificazioni valide per conservarle tra le scansioni."""
+    CACHE_VALIDE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporaneo = CACHE_VALIDE_FILE.with_suffix(".json.tmp")
+    with temporaneo.open("w", encoding="utf-8") as file:
+        json.dump(cache, file, ensure_ascii=False, indent=2, sort_keys=True)
+    temporaneo.replace(CACHE_VALIDE_FILE)
+
+
 def leggi_cache_scartate():
     """Carica gli annunci già esclusi, evitando di riclassificarli se invariati."""
     if not SCARTI_CACHE_FILE.exists():
@@ -2014,6 +2044,7 @@ def main():
 
     risultati = []
     cache_precedente = leggi_cache_offerte()
+    cache_precedente.update(leggi_cache_classificazioni_valide())
     cache_scartate = leggi_cache_scartate()
     classificazioni_riutilizzate = 0
     classificazioni_gemini = 0
@@ -2309,6 +2340,12 @@ def main():
         )
 
     salva_csv(risultati_finali)
+    # La cache positiva è separata dal CSV corrente: un problema temporaneo
+    # nel recupero di un board non deve cancellare la classificazione storica.
+    cache_valide_aggiornata = dict(cache_precedente)
+    for riga in risultati_finali:
+        cache_valide_aggiornata[pulisci_url(riga["url_annuncio"])] = riga
+    salva_cache_classificazioni_valide(cache_valide_aggiornata)
 
     log.info(
         "CSV salvato: %s",
