@@ -225,6 +225,11 @@ class OffertaClassificata(BaseModel):
         description="True solo per una posizione lavorativa concreta."
     )
 
+    motivo_scarto: str = Field(
+        default="",
+        description="Se is_job_offer è false, spiega in una frase quale evidenza manca o perché la pagina non è un annuncio."
+    )
+
     titolo_offerta: str = ""
 
     data_pubblicazione: str | None = None
@@ -1072,6 +1077,20 @@ al mercato europeo.
 IMPORTANTE: is_job_offer deve essere true SOLO se la pagina
 descrive una posizione lavorativa concreta e identificabile.
 
+CRITERI PER RICONOSCERE UN ANNUNCIO:
+- Un URL individuale con struttura /jobs/ID/titolo oppure
+  un URL di un ATS è un forte indizio, ma verifica anche il contenuto.
+- Se il testo contiene un titolo di ruolo, responsabilità,
+  requisiti o competenze richieste e informazioni di candidatura,
+  classifica la pagina come annuncio (true), anche se contiene
+  molto testo standard dell'azienda o dell'interfaccia.
+- Non scambiare le sezioni standard "About us", benefit,
+  privacy o descrizioni aziendali per l'intero contenuto della pagina.
+- Non classificare false una pagina solo perché il testo estratto
+  contiene elementi di navigazione o ripetizioni.
+- Se classifichi false, compila motivo_scarto con una spiegazione
+  concreta basata sul testo ricevuto; non usare motivazioni generiche.
+
 Restituisci false per:
 - pagine generiche Careers;
 - pagine aziendali;
@@ -1158,7 +1177,9 @@ TESTO ANNUNCIO:
     if not risultato.is_job_offer:
 
         log.info(
-            "Pagina scartata: non è un annuncio | %s",
+            "Pagina scartata: non è un annuncio | titolo rilevato=%s | motivo=%s | %s",
+            risultato.titolo_offerta or "non rilevato",
+            risultato.motivo_scarto or "Gemini non ha fornito una motivazione",
             url,
         )
 
