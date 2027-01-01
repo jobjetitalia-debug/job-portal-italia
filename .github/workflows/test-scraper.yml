@@ -156,6 +156,7 @@ jobs:
               "PwC Italia": "https://jobs-it.pwc.com/it/it/search-results",
               "NTT DATA Italia": "https://it.nttdata.com/career/posizioni-aperte",
               "Ferrero": "https://www.ferrerocareers.com/it/it/jobs",
+              "Sephora Italy": "https://jobs.sephora.com/Italy/go/Apply-in-Italy/8365300/",
           }
           errori = []
           for azienda, board in boards.items():
