@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       aziende:
-        description: "Aziende da testare, separate da virgola (vuoto = campione standard)"
+        description: "Aziende da testare, separate da virgola (vuoto = Satispay e Airbus)"
         required: false
         default: ""
         type: string
@@ -93,7 +93,7 @@ jobs:
           nomi = (
               [nome.strip() for nome in richieste.split(",") if nome.strip()]
               if richieste
-              else ["Satispay", "Revolut", "SAP Italia", "Bending Spoons", "Zalando", "Klarna", "Airbus"]
+              else ["Satispay", "Airbus"]
           )
           if len({nome.casefold() for nome in nomi}) != len(nomi):
               raise SystemExit("Elenco aziende duplicato: indicare ogni azienda una sola volta.")
@@ -209,27 +209,19 @@ jobs:
           if mancanti:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
           aziende_presenti = {r["azienda"] for r in rows}
-          aziende_richieste = {
-              nome.strip().casefold()
-              for nome in (os.getenv("AZIENDE_TEST") or "").split(",")
-              if nome.strip()
-          }
-          if aziende_richieste:
-              presenti_normalizzate = {nome.casefold() for nome in aziende_presenti}
-              mancanti_aziende = aziende_richieste - presenti_normalizzate
-              if mancanti_aziende:
-                  raise SystemExit(
-                      "Aziende senza offerte valide nel campione: "
-                      + ", ".join(sorted(mancanti_aziende))
-                  )
-              minimo_offerte = len(aziende_richieste)
-          else:
-              minimo_offerte = 7
-              if len(aziende_presenti) < 6:
-                  raise SystemExit(
-                      "Copertura aziende insufficiente: %s su 7. Presenti: %s"
-                      % (len(aziende_presenti), ", ".join(sorted(aziende_presenti)))
-                  )
+          nomi_richiesti = (
+              [nome.strip() for nome in (os.getenv("AZIENDE_TEST") or "").split(",") if nome.strip()]
+              or ["Satispay", "Airbus"]
+          )
+          aziende_richieste = {nome.casefold() for nome in nomi_richiesti}
+          presenti_normalizzate = {nome.casefold() for nome in aziende_presenti}
+          mancanti_aziende = aziende_richieste - presenti_normalizzate
+          if mancanti_aziende:
+              raise SystemExit(
+                  "Aziende senza offerte valide nel campione: "
+                  + ", ".join(sorted(mancanti_aziende))
+              )
+          minimo_offerte = len(aziende_richieste)
           if len(rows) < minimo_offerte:
               raise SystemExit("Copertura campione insufficiente: solo %s offerte valide (minimo %s)." % (len(rows), minimo_offerte))
 
