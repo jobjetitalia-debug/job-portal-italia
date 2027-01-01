@@ -56,6 +56,14 @@ class TestRetribuzione(unittest.TestCase):
         self.assertIsNone(scraper.valida_importo_ral(800))
         self.assertIsNone(scraper.valida_importo_ral("non noto"))
 
+    def test_hash_contenuto_stabile_e_deterministico(self):
+        primo = scraper.hash_contenuto_offerta("Satispay", "Finance & Banking", "Italia", "Titolo\nDescrizione")
+        stesso = scraper.hash_contenuto_offerta("Satispay", "Finance & Banking", "Italia", "Titolo Descrizione")
+        diverso = scraper.hash_contenuto_offerta("Satispay", "Finance & Banking", "Italia", "Titolo diverso")
+        self.assertEqual(primo, stesso)
+        self.assertNotEqual(primo, diverso)
+        self.assertEqual(len(primo), 64)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
