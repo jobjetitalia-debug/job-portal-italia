@@ -51,7 +51,7 @@ jobs:
                   return ""
               testo = re.sub(rb"<[^>]+>", b" ", match.group(1))
               try:
-                  return unescape(re.sub(r"\\s+", " ", testo.decode("utf-8", "replace"))).strip()[:180]
+                  return unescape(re.sub(r"\s+", " ", testo.decode("utf-8", "replace"))).strip()[:180]
               except Exception:
                   return ""
 
@@ -130,7 +130,7 @@ jobs:
 
           from collections import Counter
           riepilogo = Counter(x["esito"] for x in results)
-          print("\\nRIEPILOGO AUDIT:")
+          print("\nRIEPILOGO AUDIT:")
           for esito, numero in sorted(riepilogo.items()):
               print(f"{esito}: {numero}")
           print("Nota: HTTP_OK_DA_VERIFICARE non certifica che la pagina contenga annunci estraibili; serve il test dello scraper.")
