@@ -964,6 +964,16 @@ def is_job_detail_url(url):
     if not segmenti:
         return False
 
+    pagine_informative = {
+        "about", "about-us", "benefits", "perks-and-benefits", "culture",
+        "our-culture", "life-at", "life-at-company", "faq", "contact",
+        "locations", "our-team", "diversity", "inclusion", "students",
+        "graduates", "events", "interview-process", "hiring-process",
+        "recruitment-process", "how-we-hire", "working-here",
+    }
+    if segmenti[-1] in pagine_informative:
+        return False
+
     contenitori = {
         "jobs", "job", "careers", "career", "positions", "position",
         "openings", "opening", "roles", "role", "vacancies", "vacancy",
