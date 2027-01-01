@@ -187,7 +187,6 @@ jobs:
                           print(prefisso + "_DIAG_FINAL_URL:", scraper.urlparse(board).geturl())
                           print(prefisso + "_DIAG_SCRIPT_SRC:", [x.get("src") for x in soup_diag.find_all("script", src=True)][:40])
                           print(prefisso + "_DIAG_JOB_LINKS:", [x.get("href") for x in soup_diag.find_all("a", href=True) if any(k in x.get("href", "").lower() for k in ("job", "career", "position"))][:80])
-                          print(prefisso + "_DIAG_HTML:", (pagina_diag or "")[:8000])
                           if "Carlsberg" in azienda:
                               js_url = "https://careers.carlsberg.com/platform/js/search/search.js?h=c15e5bcb"
                               js_response = scraper.SESSION.get(js_url, timeout=scraper.TIMEOUT)
