@@ -1357,7 +1357,9 @@ def main():
         api_key=api_key
     )
 
-    verifica_gemini(client)
+    # Evita una chiamata Gemini preliminare: la prima classificazione
+    # verifica già chiave, modello e disponibilità, risparmiando quota API.
+    log.info("Connessione Gemini: verifica al primo annuncio | modello=%s", MODEL)
 
     aziende = leggi_aziende(INPUT_FILE)
 
