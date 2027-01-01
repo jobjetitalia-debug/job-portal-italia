@@ -248,6 +248,34 @@ class TestNormalizzazione(unittest.TestCase):
         }))
         scraper.PHENOM_JOB_CACHE.clear()
 
+    def test_phenom_cisco_url_construction(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {
+            "refineSearch": {
+                "data": {
+                    "jobs": [{
+                        "jobSeqNo": "CISCISGLOBAL2027912EXTERNALENGLOBAL",
+                        "title": "Consulting Engineer",
+                        "city": "Rome",
+                        "country": "Italy",
+                    }],
+                },
+            },
+        }
+        html = """
+        <script>var phApp = {"country":"global","locale":"en_us","refNum":"CISCISGLOBAL","siteType":"external"};</script>
+        """
+        board = "https://careers.cisco.com/global/en/search-results?keywords="
+        with patch.object(scraper.SESSION, "post", return_value=response):
+            urls = scraper.scopri_link_offerte_phenom(board, html)
+
+        self.assertEqual(
+            urls,
+            ["https://careers.cisco.com/global/en/job/CISCISGLOBAL2027912EXTERNALENGLOBAL"],
+        )
+        scraper.PHENOM_JOB_CACHE.clear()
+
     def test_phenom_ntt_url_construction(self):
         response = Mock()
         response.raise_for_status.return_value = None
