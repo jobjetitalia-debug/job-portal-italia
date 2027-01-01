@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 
 import scraper
 
@@ -39,6 +40,13 @@ class TestNormalizzazione(unittest.TestCase):
         self.assertEqual(scraper.normalizza_data("30/12/2026"), "2026-12-30")
         self.assertEqual(scraper.normalizza_data("non disponibile"), "")
 
+    def test_date_relative_workday(self):
+        oggi = date(2027, 1, 1)
+        self.assertEqual(scraper.normalizza_data("Posted 2 days ago", oggi), "2026-12-30")
+        self.assertEqual(scraper.normalizza_data("Posted 2 weeks ago", oggi), "2026-12-18")
+        self.assertEqual(scraper.normalizza_data("Posted 30+ days ago", oggi), "2026-12-02")
+        self.assertEqual(scraper.normalizza_data("Yesterday", oggi), "2026-12-31")
+
     def test_url_annuncio_vs_pagina_contenitore(self):
         self.assertFalse(scraper.is_job_detail_url("https://www.airbus.com/en/careers"))
         self.assertTrue(scraper.is_job_detail_url("https://careers.example.com/careers/senior-software-engineer"))
@@ -52,6 +60,22 @@ class TestNormalizzazione(unittest.TestCase):
     def test_rilevamento_board_workday(self):
         self.assertTrue(scraper.is_workday_url("https://ag.wd3.myworkdayjobs.com/Airbus"))
         self.assertFalse(scraper.is_workday_url("https://www.airbus.com/en/careers"))
+
+    def test_pre_filtro_workday_sede_extraeuropea(self):
+        url = "https://ag.wd3.myworkdayjobs.com/job/Riyadh/Engineer_JR123"
+        scraper.WORKDAY_JOB_CACHE[url] = {"locationsText": "Riyadh, Saudi Arabia"}
+        try:
+            self.assertTrue(scraper.workday_localita_fuori_europa(url))
+        finally:
+            scraper.WORKDAY_JOB_CACHE.pop(url, None)
+
+    def test_pre_filtro_workday_non_esclude_sede_europea(self):
+        url = "https://ag.wd3.myworkdayjobs.com/job/Munich/Engineer_JR123"
+        scraper.WORKDAY_JOB_CACHE[url] = {"locationsText": "Munich, Germany"}
+        try:
+            self.assertFalse(scraper.workday_localita_fuori_europa(url))
+        finally:
+            scraper.WORKDAY_JOB_CACHE.pop(url, None)
 
     def test_parser_xml_sitemap_deel_con_namespace(self):
         xml = b'''<?xml version="1.0" encoding="UTF-8"?>
