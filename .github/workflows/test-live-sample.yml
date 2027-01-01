@@ -97,7 +97,7 @@ jobs:
           def metriche(path):
               text = Path(path).read_text(encoding="utf-8", errors="replace")
               def get(label):
-                  found = re.findall(label + r":\\s*(\\d+)", text)
+                  found = re.findall(label + r":\s*(\d+)", text)
                   if not found:
                       raise SystemExit("Metrica non trovata: " + label)
                   return int(found[-1])
