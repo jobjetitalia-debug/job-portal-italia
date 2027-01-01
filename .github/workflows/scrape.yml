@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: jobjet-scraper
+  group: jobjet-gemini-api
   cancel-in-progress: false
 
 jobs:
@@ -34,22 +34,32 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Controlla sintassi
-        run: python -m py_compile scraper.py
+      - name: Controlla sintassi e test unitari
+        run: |
+          python -m py_compile scraper.py
+          python -m unittest discover -s tests -v
 
       - name: Controlla configurazione Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "ERRORE: GEMINI_API_KEY mancante"
             exit 1
           fi
+          if [ -z "$GEMINI_API_KEY_2" ]; then
+            echo "::warning::GEMINI_API_KEY_2 non configurata: verrà usata una sola chiave."
+          else
+            echo "Chiave Gemini di riserva configurata."
+          fi
 
       - name: Esegui scraper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
           MAX_OFFERTE_PER_AZIENDA: "10"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
