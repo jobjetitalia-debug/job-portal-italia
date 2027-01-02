@@ -1948,6 +1948,19 @@ def scopri_link_offerte(base_url, html):
         if len(candidati) >= MAX_CANDIDATI_PER_AZIENDA:
             break
 
+    # Fallback sitemap per portali che caricano i risultati via JavaScript.
+    parsed_base = urlparse(base_url)
+    path_base = parsed_base.path.lower()
+    host_base = parsed_base.netloc.lower()
+    if not candidati and (
+        "/job-offers" in path_base
+        or "/our-job-offers" in path_base
+        or host_base.endswith("rwe.com")
+    ):
+        link_sitemap = scopri_link_offerte_sitemap(base_url)
+        if link_sitemap:
+            return link_sitemap
+
     return candidati
 
 
