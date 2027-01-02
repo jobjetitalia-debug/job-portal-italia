@@ -304,6 +304,23 @@ class TestNormalizzazione(unittest.TestCase):
         )
         scraper.PHENOM_JOB_CACHE.clear()
 
+    def test_generic_job_offers_page_uses_sitemap_fallback(self):
+        response = Mock()
+        response.status_code = 200
+        response.text = """<?xml version="1.0" encoding="UTF-8"?>
+        <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+          <url><loc>https://www.lvmh.com/en/join-us/our-job-offers/123456</loc></url>
+          <url><loc>https://www.lvmh.com/en/join-us/our-job-offers</loc></url>
+        </urlset>"""
+        board = "https://www.lvmh.com/en/join-us/our-job-offers"
+        with patch.object(scraper.SESSION, "get", return_value=response):
+            urls = scraper.scopri_link_offerte(board, "<html><body></body></html>")
+
+        self.assertEqual(
+            urls,
+            ["https://www.lvmh.com/en/join-us/our-job-offers/123456"],
+        )
+
     def test_sitemap_fallback_successfactors(self):
         response = Mock()
         response.status_code = 200
