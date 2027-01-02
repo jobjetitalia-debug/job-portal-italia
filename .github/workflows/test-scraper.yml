@@ -31,7 +31,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: jobjet-gemini-api
+  group: jobjet-test-scraper
   cancel-in-progress: false
 
 jobs:
