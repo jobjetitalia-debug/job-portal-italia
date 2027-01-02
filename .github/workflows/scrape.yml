@@ -1,5 +1,6 @@
 
 name: JobJet Italia - Aggiornamento offerte
+run-name: JobJet Italia - Avvio database aziende target
 
 on:
   push:
