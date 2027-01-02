@@ -1,0 +1,138 @@
+name: Test live Gemini - campione quattro ATS
+
+on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - ".github/workflows/test-live-sample.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jobjet-gemini-api
+  cancel-in-progress: false
+
+jobs:
+  live-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installa dipendenze
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepara un solo target per il test reale
+        run: |
+          python - <<'PY'
+          import csv
+          from pathlib import Path
+          path = Path("aziende_target.csv")
+          with path.open("r", encoding="utf-8-sig", newline="") as f:
+              reader = csv.DictReader(f)
+              fields = reader.fieldnames
+              rows = list(reader)
+          targets = [r for name in ("Snam", "Golden Goose", "PwC Italia", "NTT DATA Italia") for r in rows if r.get("azienda") == name]
+          if len(targets) != 4:
+              raise SystemExit("Una delle quattro aziende campione non è presente nel CSV target.")
+          with path.open("w", encoding="utf-8", newline="") as f:
+              writer = csv.DictWriter(f, fieldnames=fields)
+              writer.writeheader()
+              writer.writerows(targets)
+          for name in (
+              "data/offerte_classificate.csv",
+              "data/database_offerte.csv",
+              "data/classificazioni_scartate.json",
+              "data/classificazioni_valide.json",
+              "data/scraper.log",
+          ):
+              Path(name).unlink(missing_ok=True)
+          print("Campione live: Snam (Workday), Golden Goose (Oracle), PwC (Phenom), NTT DATA (Phenom).")
+          PY
+
+      - name: Prima scansione live con Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
+          MAX_OFFERTE_PER_AZIENDA: "1"
+          HTTP_TIMEOUT: "20"
+          PAUSA_RICHIESTE: "0.5"
+          ALLOW_EMPTY_RESULTS: "true"
+        run: python scraper.py
+
+      - name: Verifica cache e qualità minima
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
+          MAX_OFFERTE_PER_AZIENDA: "1"
+          HTTP_TIMEOUT: "20"
+          PAUSA_RICHIESTE: "0.5"
+          ALLOW_EMPTY_RESULTS: "true"
+        run: |
+          cp data/scraper.log /tmp/scraper-prima-scansione.log
+          : > data/scraper.log
+          python scraper.py
+          python - <<'PY'
+          import csv
+          import re
+          from pathlib import Path
+
+          def metriche(path):
+              text = Path(path).read_text(encoding="utf-8", errors="replace")
+              def get(label):
+                  found = re.findall(label + r":\s*(\d+)", text)
+                  if not found:
+                      raise SystemExit("Metrica non trovata: " + label)
+                  return int(found[-1])
+              return get("Classificazioni Gemini eseguite"), get("Classificazioni riutilizzate dalla cache")
+
+          prima = metriche("/tmp/scraper-prima-scansione.log")
+          seconda = metriche("data/scraper.log")
+          print(f"Prima scansione: Gemini={prima[0]}, cache={prima[1]}")
+          print(f"Seconda scansione: Gemini={seconda[0]}, cache={seconda[1]}")
+          if seconda[1] < 4:
+              raise SystemExit("La seconda scansione non ha riutilizzato tutte e quattro le classificazioni.")
+          if seconda[0] > prima[0]:
+              raise SystemExit("La seconda scansione ha aumentato le chiamate Gemini.")
+
+          csv_path = Path("data/offerte_classificate.csv")
+          if not csv_path.exists():
+              raise SystemExit("CSV offerte non generato.")
+          with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
+          print(f"Offerte valide nel CSV: {len(rows)}")
+          presenti = {r.get("azienda") for r in rows}
+          if not {"Snam", "Golden Goose", "PwC Italia", "NTT DATA Italia"}.issubset(presenti):
+              raise SystemExit("Copertura live incompleta: " + ", ".join(sorted(presenti)))
+          PY
+
+      - name: Carica risultati e log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-live-gemini-quattro-ats
+          path: |
+            data/offerte_classificate.csv
+            data/database_offerte.csv
+            data/scraper.log
+            data/classificazioni_valide.json
+            data/classificazioni_scartate.json
+          if-no-files-found: warn
+          retention-days: 14

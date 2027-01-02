@@ -1,21 +1,37 @@
 name: Test controllato scraper JobJet
 
 on:
-  workflow_dispatch:
   push:
     branches:
-      - main
+      - ottimizzazione-gemini-quota
     paths:
-      - "scraper.py"
-      - "aziende_target.csv"
-      - "requirements.txt"
       - ".github/workflows/test-scraper.yml"
+      - "aziende_target.csv"
+      - "scraper.py"
+      - "tests/**"
+  workflow_dispatch:
+    inputs:
+      aziende:
+        description: "Campione esteso di 12 aziende e ATS diversi (vuoto = campione standard esteso)"
+        required: false
+        default: "Enel, Satispay, Airbus, Datadog, Klarna, Chiesi Farmaceutici, TotalEnergies, Nexi, Bending Spoons, Ferrero, Sanofi, Booking.com"
+        type: string
+      esegui_scraper_live:
+        description: "Esegui una scansione reale con Gemini (consuma quota API)"
+        required: true
+        default: false
+        type: boolean
+      verifica_seconda_scansione:
+        description: "Esegui una seconda scansione per verificare il riuso della cache"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: jobjet-scraper-test
+  group: jobjet-test-scraper
   cancel-in-progress: false
 
 jobs:
@@ -39,24 +55,223 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Verifica sintassi Python
-        run: python -m py_compile scraper.py
+      - name: Verifica sintassi e test unitari
+        run: |
+          python -m py_compile scraper.py
+          python -m unittest discover -s tests -v
+
+      - name: Smoke test API Oracle senza consumo Gemini
+        run: |
+          python - <<'PY'
+          import re
+          import scraper
+
+          boards = {
+              "Golden Goose": "https://iaagmj.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+              "Brembo": "https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
+              "Nexi": "https://fa-ewwx-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+              "Amplifon": "https://efuf.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/it/sites/CX_1/jobs",
+              "Honeywell": "https://ibqbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Honeywell/jobs",
+          }
+          for azienda, board in boards.items():
+              urls = scraper.scopri_link_offerte_oracle(board)
+              if not urls:
+                  raise SystemExit(f"{azienda}: nessuna offerta restituita dall'API Oracle.")
+              testo = scraper.recupera_dati_annuncio_oracle(urls[0])
+              if len(testo) < 150:
+                  raise SystemExit(f"{azienda}: dettaglio Oracle incompleto ({len(testo)} caratteri).")
+              print(f"{azienda}: {len(urls)} annunci trovati; dettaglio verificato ({len(testo)} caratteri).")
+              scraper.ORACLE_JOB_CACHE.clear()
+          PY
+
+      - name: Smoke test Workday e board HTML senza Gemini
+        run: |
+          python - <<'PY'
+          import scraper
+
+          # Snam: Workday API; Webuild: job board HTML con annunci pubblici.
+          workday = "https://snam.wd103.myworkdayjobs.com/en-US/Carriere"
+          urls = scraper.scopri_link_offerte_workday(workday)
+          if not urls:
+              raise SystemExit("Snam Workday: nessun annuncio recuperato.")
+          testo = scraper.recupera_dati_annuncio_workday(urls[0])
+          if len(testo) < 60:
+              raise SystemExit("Snam Workday: dettaglio annuncio incompleto.")
+          print(f"Snam Workday: {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
+
+          import time
+
+          altri_workday = {
+              "Novartis": "https://novartis.wd3.myworkdayjobs.com/Novartis_Careers",
+              "Roche": "https://roche.wd3.myworkdayjobs.com/roche-ext",
+              "Pfizer": "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers",
+              "Lilly": "https://lilly.wd115.myworkdayjobs.com/LLY",
+              "Stellantis": "https://stellantis.wd3.myworkdayjobs.com/external_career_site_id01",
+              "Thales": "https://thales.wd3.myworkdayjobs.com/Careers",
+              "Bacardi": "https://bacardi.wd3.myworkdayjobs.com/Jobs_Bacardi",
+              "ABB": "https://abb.wd3.myworkdayjobs.com/external_career_page",
+          }
+          workday_ok = 1  # Snam è già stato verificato sopra.
+          for azienda, board in altri_workday.items():
+              try:
+                  urls = scraper.scopri_link_offerte_workday(board)
+                  if not urls:
+                      raise RuntimeError("nessun annuncio recuperato")
+                  testo = scraper.recupera_dati_annuncio_workday(urls[0])
+                  if len(testo) < 60:
+                      raise RuntimeError(f"dettaglio incompleto ({len(testo)} caratteri)")
+                  workday_ok += 1
+                  print(f"{azienda} Workday: OK | {len(urls)} annunci; dettaglio verificato ({len(testo)} caratteri).")
+              except Exception as exc:
+                  # Un singolo 429/503 del provider non deve invalidare il connettore
+                  # quando altri tenant Workday hanno già risposto correttamente.
+                  print(f"{azienda} Workday: AVVISO temporaneo | {type(exc).__name__}: {exc}")
+              time.sleep(0.8)
+
+          if workday_ok < 2:
+              raise SystemExit(f"Copertura Workday insufficiente: solo {workday_ok} board verificati.")
+
+          webuild = "https://jobs.webuildgroup.com/go/LAVORA-CON-NOI-IN-ITALIA/9590301/?locale=it_IT"
+          try:
+              html, _ = scraper.scarica_pagina(webuild)
+              offerte = scraper.scopri_link_offerte(webuild, html) if html else []
+              if offerte:
+                  _, dettaglio = scraper.scarica_pagina(offerte[0])
+                  if len(dettaglio or "") >= 150:
+                      print(f"Webuild: OK | {len(offerte)} link individuali; dettaglio verificato ({len(dettaglio)} caratteri).")
+                  else:
+                      print("Webuild: AVVISO | dettaglio temporaneamente incompleto.")
+              else:
+                  print("Webuild: AVVISO | board temporaneamente non disponibile o senza link estraibili.")
+          except Exception as exc:
+              print(f"Webuild: AVVISO temporaneo | {type(exc).__name__}: {exc}")
+          PY
+
+      - name: Smoke test SuccessFactors, Recruitee e board jobs senza Gemini
+        run: |
+          python - <<'PY'
+          import re
+          import scraper
+
+          boards = {
+              "Italgas SuccessFactors": "https://carriere.italgas.it/search/?createNewAlert=false&locationsearch=&optionsFacetsDD_customfield1=&optionsFacetsDD_customfield2=&q=",
+              "KIKO Recruitee": "https://kikomilano.recruitee.com/",
+              "DiaSorin": "https://jobs.diasorin.com/search/",
+              "Ariston SuccessFactors": "https://careers.aristongroup.com/search/?createNewAlert=false&optionsFacetsDD_country=&optionsFacetsDD_department=&optionsFacetsDD_facility=&q=",
+              "Max Mara SmartRecruiters": "https://careers.smartrecruiters.com/MaxMaraFashionGroup/",
+              "Intesa Sanpaolo SuccessFactors": "https://jobs.intesasanpaolo.com/search/",
+              "Volkswagen SuccessFactors": "https://jobs.volkswagen-group.com/search/",
+              "EssilorLuxottica SuccessFactors": "https://careers.essilorluxottica.com/search/",
+              "Pandora SuccessFactors": "https://careers.pandoragroup.com/it/jobs",
+              "Avolta SuccessFactors": "https://careers.avoltaworld.com/search/",
+              "Danone": "https://careers.danone.com/en-global/jobs",
+              "Carlsberg SuccessFactors": "https://careers.carlsberg.com/search/?q=&locationsearch=&startrow=0&locale=it_IT",
+              "Alstom SuccessFactors": "https://jobsearch.alstom.com/search/",
+              "Iren": "https://irenfutura.gruppoiren.it/irenlavoraconnoi/Default.aspx?tabid=188",
+              "ENGIE": "https://jobs.engie.com/job?locale=it_IT",
+              "PwC Italia": "https://jobs-it.pwc.com/it/it/search-results",
+              "NTT DATA Italia": "https://it.nttdata.com/career/posizioni-aperte",
+              "Ferrero": "https://www.ferrerocareers.com/it/it/jobs",
+              "Sephora Italy": "https://jobs.sephora.com/Italy/go/Apply-in-Italy/8365300/",
+              "Cisco Phenom": "https://careers.cisco.com/global/en/search-results?keywords=",
+              "Terna": "https://jobs.terna.it/?locale=it_IT",
+              "Banco BPM Intervieweb": "https://gruppobancobpm.intervieweb.it/it/career",
+              "Unipol Oracle": "https://hdix.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/it/sites/CX_1/jobs?mode=location",
+              "Societe Generale": "https://careers.societegenerale.com/en/search",
+          }
+          errori = []
+          for azienda, board in boards.items():
+              try:
+                  if "smartrecruiters.com" in board or scraper.is_oracle_url(board):
+                      urls = scraper.scopri_link_offerte(board, None)
+                  else:
+                      html, _ = scraper.scarica_pagina(board)
+                      if not html:
+                          raise RuntimeError("job board non scaricabile")
+                      urls = scraper.scopri_link_offerte(board, html)
+                  if not urls:
+                      raise RuntimeError("nessun annuncio individuale individuato")
+                  selezionate = [u for u in urls if re.search(r"/job/(?:Torino|Milano|Bresso|Roma|Milan|Fabriano|Agrate|Osimo|Verona)-", u, re.I)]
+                  url_test = selezionate[0] if selezionate else urls[0]
+                  if scraper.is_oracle_url(board):
+                      testo = scraper.recupera_dati_annuncio_oracle(url_test)
+                  else:
+                      _, testo = scraper.scarica_pagina(url_test)
+                  if len(testo or "") < 150:
+                      raise RuntimeError(f"dettaglio annuncio incompleto ({len(testo or '')} caratteri; URL {url_test})")
+                  print(f"{azienda}: OK | {len(urls)} annunci/link; dettaglio verificato ({len(testo)} caratteri).")
+              except Exception as exc:
+                  errori.append(f"{azienda}: {exc}")
+                  print(f"{azienda}: ERRORE | {exc}")
+                  if any(nome in azienda for nome in ("Carlsberg", "PwC", "NTT")):
+                      try:
+                          pagina_diag, _ = scraper.scarica_pagina(board)
+                          soup_diag = scraper.BeautifulSoup(pagina_diag or "", "html.parser")
+                          prefisso = re.sub(r"[^A-Z0-9]+", "_", azienda.upper())
+                          print(prefisso + "_DIAG_FINAL_URL:", scraper.urlparse(board).geturl())
+                          print(prefisso + "_DIAG_SCRIPT_SRC:", [x.get("src") for x in soup_diag.find_all("script", src=True)][:40])
+                          print(prefisso + "_DIAG_JOB_LINKS:", [x.get("href") for x in soup_diag.find_all("a", href=True) if any(k in x.get("href", "").lower() for k in ("job", "career", "position"))][:80])
+                          if "Carlsberg" in azienda:
+                              js_url = "https://careers.carlsberg.com/platform/js/search/search.js?h=c15e5bcb"
+                              js_response = scraper.SESSION.get(js_url, timeout=scraper.TIMEOUT)
+                              print("CARLSBERG_SEARCH_JS_MATCHES:", [js_response.text[max(0, m.start()-180):m.start()+400] for m in re.finditer(r"ajax|api|search|jobUrl|jobId|viewalljobs", js_response.text, re.I)][:40])
+                              sitemap_response = scraper.SESSION.get("https://careers.carlsberg.com/sitemap.xml", timeout=scraper.TIMEOUT)
+                              print("CARLSBERG_SITEMAP_STATUS:", sitemap_response.status_code, "LENGTH:", len(sitemap_response.text))
+                              print("CARLSBERG_SITEMAP_JOB_URLS:", re.findall(r"<loc>(.*?)</loc>", sitemap_response.text, re.I)[:60])
+                      except Exception as diag_exc:
+                          print(prefisso + "_DIAG_ERROR:", diag_exc)
+          diagnostic_boards = {
+              "RWE": "https://www.rwe.com/en/rwe-careers-portal/job-offers/?cn=IT",
+              "Deutsche Bank": "https://careers.db.com/professionals/search-roles/",
+              "LVMH": "https://www.lvmh.com/en/join-us/our-job-offers",
+          }
+          for azienda, board in diagnostic_boards.items():
+              try:
+                  html_diag, _ = scraper.scarica_pagina(board)
+                  soup_diag = scraper.BeautifulSoup(html_diag or "", "html.parser")
+                  links_diag = scraper.scopri_link_offerte(board, html_diag) if html_diag else []
+                  config_phenom = scraper.estrai_config_phenom(html_diag, board) if html_diag else None
+                  print(
+                      f"{azienda} DIAGNOSTICA | pagina={bool(html_diag)} | "
+                      f"link={len(links_diag)} | refNum={config_phenom.get('refNum') if config_phenom else 'n/d'} | "
+                      f"script={[x.get('src') for x in soup_diag.find_all('script', src=True)][:12]}"
+                  )
+              except Exception as diag_exc:
+                  print(f"{azienda} DIAGNOSTICA | {type(diag_exc).__name__}: {diag_exc}")
+
+          if errori:
+              raise SystemExit("Smoke test con problemi:\\n" + "\\n".join(errori))
+          PY
 
       - name: Verifica secret Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "::error::Secret GEMINI_API_KEY mancante."
             exit 1
           fi
+          if [ -z "$GEMINI_API_KEY_2" ]; then
+            echo "::warning::Secret GEMINI_API_KEY_2 mancante: verrà usata solo la chiave principale."
+          else
+            echo "Chiave Gemini di riserva presente."
+          fi
 
-      - name: Prepara test limitato a sette aziende
+      - name: Prepara aziende selezionate per il test
+        env:
+          AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
           python - <<'PY'
           import csv
+          import os
           from pathlib import Path
 
+          Path("data/offerte_classificate.csv").unlink(missing_ok=True)
+          Path("data/classificazioni_scartate.json").unlink(missing_ok=True)
+          Path("data/classificazioni_valide.json").unlink(missing_ok=True)
+          Path("data/database_offerte.csv").unlink(missing_ok=True)
+          Path("data/scraper.log").unlink(missing_ok=True)
           path = Path("aziende_target.csv")
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
@@ -70,8 +285,17 @@ jobs:
           if mancanti:
               raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
 
+          richieste = (os.getenv("AZIENDE_TEST") or "").strip()
+          nomi = (
+              [nome.strip() for nome in richieste.split(",") if nome.strip()]
+              if richieste
+              else ["Enel", "Satispay", "Airbus", "Datadog", "Klarna", "Chiesi Farmaceutici", "TotalEnergies", "Nexi", "Bending Spoons", "Ferrero", "Sanofi", "Booking.com"]
+          )
+          if len({nome.casefold() for nome in nomi}) != len(nomi):
+              raise SystemExit("Elenco aziende duplicato: indicare ogni azienda una sola volta.")
+
           selezionate = []
-          for nome in ("Satispay", "Revolut", "SAP Italia", "Bending Spoons", "Zalando", "Klarna", "Airbus"):
+          for nome in nomi:
               trovata = next(
                   (r for r in righe
                    if (r.get("azienda") or "").strip().casefold() == nome.casefold()),
@@ -93,63 +317,200 @@ jobs:
 
           print("Aziende selezionate per il test:")
           for row in selezionate:
-              print(f"- {row['azienda']} | {row['stato_sede']} | {row['url_careers']}")
+              print(f"- {row['azienda']} | {row['stato_sede']} | ATS: {row.get('ats_tipo', 'non specificato')} | {row['url_careers']}")
           PY
 
       - name: Esegui scraper in modalità test
+        if: github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_MODEL: gemini-3.5-flash-lite
-          GEMINI_MIN_INTERVAL: "4.5"
+          GEMINI_MIN_INTERVAL: "4.2"
           MAX_OFFERTE_PER_AZIENDA: "5"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
           ALLOW_EMPTY_RESULTS: "true"
         run: python scraper.py
 
-      - name: Verifica risultati
-        if: always()
+      - name: Verifica riuso cache con una seconda scansione
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live && inputs.verifica_seconda_scansione
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
+          MAX_OFFERTE_PER_AZIENDA: "5"
+          HTTP_TIMEOUT: "20"
+          PAUSA_RICHIESTE: "0.5"
+          ALLOW_EMPTY_RESULTS: "true"
+        run: |
+          cp data/scraper.log /tmp/scraper-prima-scansione.log
+          : > data/scraper.log
+          python scraper.py
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          def metriche(percorso):
+              testo = Path(percorso).read_text(encoding="utf-8", errors="replace")
+              def valore(etichetta):
+                  match = re.findall(etichetta + r":\s*(\d+)", testo)
+                  if not match:
+                      raise SystemExit("Metrica assente nel log: " + etichetta)
+                  return int(match[-1])
+              return (
+                  valore("Classificazioni Gemini eseguite"),
+                  valore("Classificazioni riutilizzate dalla cache"),
+              )
+
+          gemini_prima, cache_prima = metriche("/tmp/scraper-prima-scansione.log")
+          gemini_seconda, cache_seconda = metriche("data/scraper.log")
+          print(f"Prima scansione: Gemini={gemini_prima}, cache={cache_prima}")
+          print(f"Seconda scansione: Gemini={gemini_seconda}, cache={cache_seconda}")
+          if cache_seconda == 0:
+              raise SystemExit("ERRORE: la seconda scansione non ha riutilizzato alcuna classificazione.")
+          if gemini_seconda > gemini_prima:
+              raise SystemExit("ERRORE: la seconda scansione ha effettuato più chiamate Gemini della prima.")
+          PY
+
+      - name: Verifica qualità dei risultati
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
+        env:
+          AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
           python - <<'PY'
           import csv
+          import os
+          from datetime import date
           from pathlib import Path
+          import scraper
 
           path = Path("data/offerte_classificate.csv")
           if not path.exists():
               raise SystemExit("ERRORE: data/offerte_classificate.csv non generato.")
 
-          colonne_attese = {
-              "id_offerta", "azienda", "titolo_offerta",
-              "stato_paese", "url_annuncio", "fonte_careers"
+          attese = {
+              "id_offerta", "azienda", "titolo_offerta", "stato_paese",
+              "citta", "modalita_lavoro", "industry", "dipartimento",
+              "livello_seniority", "tipo_contratto", "orario_lavoro",
+              "ral_min_eur", "ral_max_eur", "ral_fascia", "hash_contenuto",
+              "data_pubblicazione", "url_annuncio", "fonte_careers",
           }
-
           with path.open("r", encoding="utf-8-sig", newline="") as file:
               reader = csv.DictReader(file)
               colonne = set(reader.fieldnames or [])
               rows = list(reader)
 
-          mancanti = colonne_attese - colonne
+          mancanti = attese - colonne
           if mancanti:
+              raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
+          aziende_presenti = {r["azienda"] for r in rows}
+          nomi_richiesti = (
+              [nome.strip() for nome in (os.getenv("AZIENDE_TEST") or "").split(",") if nome.strip()]
+              or ["Enel", "Satispay", "Airbus", "Datadog", "Klarna", "Chiesi Farmaceutici", "TotalEnergies", "Nexi", "Bending Spoons", "Ferrero", "Sanofi", "Booking.com"]
+          )
+          aziende_richieste = {nome.casefold() for nome in nomi_richiesti}
+          presenti_normalizzate = {nome.casefold() for nome in aziende_presenti}
+          mancanti_aziende = aziende_richieste - presenti_normalizzate
+          copertura_minima = max(1, (len(aziende_richieste) * 2 + 2) // 3)
+          if len(presenti_normalizzate & aziende_richieste) < copertura_minima:
               raise SystemExit(
-                  "ERRORE: colonne CSV mancanti: " + ", ".join(sorted(mancanti))
+                  "Copertura aziende insufficiente: "
+                  + str(len(presenti_normalizzate & aziende_richieste))
+                  + "/"
+                  + str(len(aziende_richieste))
+                  + " aziende con offerte valide; minimo richiesto: "
+                  + str(copertura_minima)
+                  + ". Senza offerte: "
+                  + ", ".join(sorted(mancanti_aziende))
               )
+          minimo_offerte = len(aziende_richieste)
+          if len(rows) < minimo_offerte:
+              raise SystemExit("Copertura campione insufficiente: solo %s offerte valide (minimo %s)." % (len(rows), minimo_offerte))
+          if mancanti_aziende:
+              print("Aziende senza offerte valide (non bloccante): " + ", ".join(sorted(mancanti_aziende)))
 
-          print("CSV generato correttamente.")
-          print("Numero offerte europee valide:", len(rows))
+          archivio_path = Path("data/database_offerte.csv")
+          if not archivio_path.exists():
+              raise SystemExit("Database storico non generato.")
+          with archivio_path.open("r", encoding="utf-8-sig", newline="") as file:
+              archivio_reader = csv.DictReader(file)
+              campi_archivio = set(archivio_reader.fieldnames or [])
+              archivio_rows = list(archivio_reader)
+          richiesti_archivio = {"url_annuncio", "azienda", "presente_ultima_scansione"}
+          if richiesti_archivio - campi_archivio:
+              raise SystemExit("Schema database storico incompleto.")
+          urls_archivio = [r.get("url_annuncio", "") for r in archivio_rows]
+          if len(urls_archivio) != len(set(urls_archivio)):
+              raise SystemExit("URL duplicati nel database storico.")
+          archivio_per_url = {r.get("url_annuncio", ""): r for r in archivio_rows}
+          for riga in rows:
+              riga_storica = archivio_per_url.get(riga["url_annuncio"])
+              if not riga_storica or riga_storica.get("presente_ultima_scansione") != "SI":
+                  raise SystemExit("Offerta corrente non correttamente registrata nello storico: " + riga["url_annuncio"])
+          print("Database storico valido: %s offerte uniche." % len(archivio_rows))
 
-          if rows:
-              for row in rows[:25]:
-                  print(
-                      "-", row.get("azienda", ""),
-                      "|", row.get("titolo_offerta", ""),
-                      "|", row.get("stato_paese", ""),
-                      "|", row.get("url_annuncio", ""),
-                  )
-          else:
-              print(
-                  "TEST TECNICO SUPERATO: nessuna offerta europea valida "
-                  "trovata nelle aziende campione in questa esecuzione."
-              )
+          ids, urls = set(), set()
+          for n, row in enumerate(rows, 1):
+              for campo in ("id_offerta", "azienda", "titolo_offerta", "stato_paese", "url_annuncio", "fonte_careers"):
+                  if not (row.get(campo) or "").strip():
+                      raise SystemExit("Riga %s: campo obbligatorio vuoto: %s" % (n, campo))
+              if row["id_offerta"] in ids:
+                  raise SystemExit("ID duplicato: " + row["id_offerta"])
+              if row["url_annuncio"] in urls:
+                  raise SystemExit("URL duplicato: " + row["url_annuncio"])
+              ids.add(row["id_offerta"])
+              urls.add(row["url_annuncio"])
+              if len(row["hash_contenuto"]) != 64:
+                  raise SystemExit("Hash contenuto non valido in riga %s" % n)
+              try:
+                  int(row["hash_contenuto"], 16)
+              except ValueError:
+                  raise SystemExit("Hash contenuto non esadecimale in riga %s" % n)
+              if not row["url_annuncio"].startswith(("https://", "http://")):
+                  raise SystemExit("URL annuncio non valido: " + row["url_annuncio"])
+              if not scraper.paese_europeo(row["stato_paese"]):
+                  raise SystemExit("Paese non europeo/non riconosciuto: " + row["stato_paese"])
+              if row["stato_paese"] != scraper.normalizza_paese_output(row["stato_paese"]):
+                  raise SystemExit("Paese non normalizzato: " + row["stato_paese"])
+              if row["modalita_lavoro"] not in {"Da remoto", "Ibrido", "In sede", "Non specificata"}:
+                  raise SystemExit("Modalità non valida: " + row["modalita_lavoro"])
+              if row["citta"] in {"Milan", "Berlin", "Munich", "Barcelona"}:
+                  raise SystemExit("Città non normalizzata: " + row["citta"])
+              if row["industry"] in {"Finance & Banking", "Tech & Consulenza", "Energy & Utilities", "Food & Beverage", "Retail & GDO"}:
+                  raise SystemExit("Settore non normalizzato: " + row["industry"])
+              if row["dipartimento"] in {"Engineering / IT", "Data & AI", "Sales & Business Dev", "Finance & Accounting"}:
+                  raise SystemExit("Dipartimento non normalizzato: " + row["dipartimento"])
+              if row["orario_lavoro"] not in {"Tempo pieno", "Part-time", "Su turni", "Flessibile", "Non specificato"}:
+                  raise SystemExit("Orario di lavoro non valido: " + row["orario_lavoro"])
+              if row["tipo_contratto"] in {"Full-time", "Part-time", "Full time", "Part time"}:
+                  raise SystemExit("Orario di lavoro inserito erroneamente nel campo contratto.")
+              for campo in ("ral_min_eur", "ral_max_eur"):
+                  if row[campo]:
+                      try:
+                          valore = int(row[campo])
+                      except ValueError:
+                          raise SystemExit("RAL non numerica in riga %s: %s" % (n, campo))
+                      if scraper.valida_importo_ral(valore) is None:
+                          raise SystemExit("RAL fuori intervallo plausibile in riga %s: %s" % (n, campo))
+              minimo = int(row["ral_min_eur"]) if row["ral_min_eur"] else None
+              massimo = int(row["ral_max_eur"]) if row["ral_max_eur"] else None
+              if minimo is not None and massimo is not None and minimo > massimo:
+                  raise SystemExit("RAL min maggiore della max in riga %s" % n)
+              if row["ral_fascia"] != scraper.calcola_fascia_ral(minimo, massimo):
+                  raise SystemExit("Fascia RAL incoerente in riga %s" % n)
+              if row["data_pubblicazione"]:
+                  try:
+                      date.fromisoformat(row["data_pubblicazione"])
+                  except ValueError:
+                      raise SystemExit("Data non ISO in riga %s: %s" % (n, row["data_pubblicazione"]))
+
+          aziende = len(aziende_presenti)
+          print("CSV valido: %s offerte, %s aziende." % (len(rows), aziende))
+          print("Controllati: duplicati, località, campi, contratto/orario, RAL e date.")
+          for row in rows:
+              print("- %s | %s | %s | RAL %s" % (row["azienda"], row["titolo_offerta"], row["stato_paese"], row["ral_fascia"]))
           PY
 
       - name: Carica log e risultati del test

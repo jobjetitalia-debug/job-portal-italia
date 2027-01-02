@@ -1,0 +1,150 @@
+name: Audit link aziende target
+
+on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - "aziende_target.csv"
+      - ".github/workflows/audit-aziende.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configura Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa bundle certificati
+        run: python -m pip install --disable-pip-version-check certifi
+
+      - name: Verifica accessibilità e contenuto delle 200 pagine
+        run: |
+          python - <<'PY'
+          import csv, json, re, ssl
+          from concurrent.futures import ThreadPoolExecutor, as_completed
+          from html import unescape
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+          import certifi
+
+          SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+          MAX_BYTES = 1_000_000
+          results = []
+
+          with open("aziende_target.csv", newline="", encoding="utf-8-sig") as f:
+              rows = list(csv.DictReader(f))
+
+          def titolo_html(raw):
+              match = re.search(rb"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+              if not match:
+                  return ""
+              testo = re.sub(rb"<[^>]+>", b" ", match.group(1))
+              try:
+                  return unescape(re.sub(r"\s+", " ", testo.decode("utf-8", "replace"))).strip()[:180]
+              except Exception:
+                  return ""
+
+          def controlla(row):
+              url = (row.get("url_careers") or "").strip()
+              item = {
+                  "id": row.get("id_azienda", ""),
+                  "azienda": row.get("azienda", ""),
+                  "ats": row.get("ats_tipo", ""),
+                  "url": url,
+                  "status": 0,
+                  "final_url": "",
+                  "error": "",
+                  "content_type": "",
+                  "title": "",
+                  "bytes_read": 0,
+                  "esito": "ERRORE_RETE",
+              }
+              if not url.startswith(("https://", "http://")):
+                  item.update(error="URL non valido", esito="URL_NON_VALIDO")
+                  return item
+
+              req = Request(url, headers={
+                  "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+                  "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+                  "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
+              })
+              try:
+                  with urlopen(req, timeout=15, context=SSL_CONTEXT) as response:
+                      raw = response.read(MAX_BYTES)
+                      item.update(
+                          status=response.status,
+                          final_url=response.geturl(),
+                          content_type=response.headers.get("Content-Type", "").split(";")[0].lower(),
+                          title=titolo_html(raw),
+                          bytes_read=len(raw),
+                          esito="DA_VERIFICARE",
+                      )
+              except HTTPError as exc:
+                  raw = exc.read(MAX_BYTES)
+                  item.update(
+                      status=exc.code,
+                      final_url=exc.geturl(),
+                      error=f"HTTP {exc.code}",
+                      content_type=exc.headers.get("Content-Type", "").split(";")[0].lower() if exc.headers else "",
+                      title=titolo_html(raw),
+                      bytes_read=len(raw),
+                  )
+                  if exc.code in (401, 403, 429):
+                      item["esito"] = "BLOCCO_AUTOMAZIONE"
+                  elif exc.code in (500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530):
+                      item["esito"] = "ERRORE_SERVER_EDGE"
+                  else:
+                      item["esito"] = "ERRORE_HTTP"
+              except (URLError, TimeoutError, OSError, ssl.SSLError) as exc:
+                  item.update(error=str(exc)[:240], esito="ERRORE_RETE")
+              except Exception as exc:
+                  item.update(error=f"{type(exc).__name__}: {exc}"[:240], esito="ERRORE_IMPREVISTO")
+
+              if item["status"] in (200, 201, 202):
+                  tipo = item["content_type"]
+                  titolo = item["title"].casefold()
+                  if tipo and not any(x in tipo for x in ("text/html", "application/xhtml+xml", "application/json")):
+                      item["esito"] = "CONTENUTO_NON_HTML"
+                  elif any(x in titolo for x in ("404", "page not found", "not found", "access denied", "error")):
+                      item["esito"] = "PAGINA_SOSPETTA"
+                  else:
+                      item["esito"] = "HTTP_OK_DA_VERIFICARE"
+              return item
+
+          with ThreadPoolExecutor(max_workers=16) as executor:
+              futures = [executor.submit(controlla, row) for row in rows]
+              for future in as_completed(futures):
+                  item = future.result()
+                  results.append(item)
+                  print(f'{item["id"]} | {item["azienda"]} | {item["status"]} | {item["esito"]} | {item["title"]}')
+
+          results.sort(key=lambda x: x["id"])
+          with open("audit_link_aziende.json", "w", encoding="utf-8") as f:
+              json.dump(results, f, ensure_ascii=False, indent=2)
+
+          from collections import Counter
+          riepilogo = Counter(x["esito"] for x in results)
+          print("\nRIEPILOGO AUDIT:")
+          for esito, numero in sorted(riepilogo.items()):
+              print(f"{esito}: {numero}")
+          print("Nota: HTTP_OK_DA_VERIFICARE non certifica che la pagina contenga annunci estraibili; serve il test dello scraper.")
+          PY
+
+      - name: Carica rapporto audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-link-aziende
+          path: audit_link_aziende.json
+          if-no-files-found: warn

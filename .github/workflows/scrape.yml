@@ -1,7 +1,13 @@
 
 name: JobJet Italia - Aggiornamento offerte
+run-name: JobJet Italia - Avvio database aziende target
 
 on:
+  push:
+    branches:
+      - ottimizzazione-gemini-quota
+    paths:
+      - ".github/workflows/scrape.yml"
   workflow_dispatch:
   schedule:
     - cron: "0 7 * * 1,4"
@@ -10,13 +16,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: jobjet-scraper
+  group: jobjet-gemini-api
   cancel-in-progress: false
 
 jobs:
   scrape-offerte:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -34,22 +40,32 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Controlla sintassi
-        run: python -m py_compile scraper.py
+      - name: Controlla sintassi e test unitari
+        run: |
+          python -m py_compile scraper.py
+          python -m unittest discover -s tests -v
 
       - name: Controlla configurazione Gemini
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "ERRORE: GEMINI_API_KEY mancante"
             exit 1
           fi
+          if [ -z "$GEMINI_API_KEY_2" ]; then
+            echo "::warning::GEMINI_API_KEY_2 non configurata: verrà usata una sola chiave."
+          else
+            echo "Chiave Gemini di riserva configurata."
+          fi
 
       - name: Esegui scraper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_MIN_INTERVAL: "4.2"
           MAX_OFFERTE_PER_AZIENDA: "10"
           HTTP_TIMEOUT: "20"
           PAUSA_RICHIESTE: "0.5"
@@ -67,20 +83,51 @@ jobs:
               raise SystemExit("ERRORE: CSV non generato")
 
           with path.open(encoding="utf-8-sig", newline="") as f:
-              rows = list(csv.DictReader(f))
+              reader = csv.DictReader(f)
+              colonne = set(reader.fieldnames or [])
+              rows = list(reader)
+
+          attese = {
+              "id_offerta", "azienda", "titolo_offerta", "stato_paese",
+              "citta", "modalita_lavoro", "industry", "dipartimento",
+              "livello_seniority", "tipo_contratto", "orario_lavoro",
+              "ral_min_eur", "ral_max_eur", "ral_fascia",
+              "data_pubblicazione", "url_annuncio", "fonte_careers",
+              "hash_contenuto",
+          }
+          mancanti = attese - colonne
+          if mancanti:
+              raise SystemExit("Colonne mancanti: " + ", ".join(sorted(mancanti)))
 
           if len(rows) == 0:
               raise SystemExit("ERRORE: nessuna offerta valida")
 
-          print(f"Controllo superato: {len(rows)} offerte.")
+          for indice, row in enumerate(rows, 1):
+              for campo in ("azienda", "titolo_offerta", "stato_paese", "url_annuncio"):
+                  if not (row.get(campo) or "").strip():
+                      raise SystemExit("Riga %s: campo obbligatorio vuoto: %s" % (indice, campo))
+              if len(row.get("hash_contenuto", "")) != 64:
+                  raise SystemExit("Hash contenuto non valido alla riga %s" % indice)
+
+          print(f"Controllo superato: {len(rows)} offerte con schema completo e hash valido.")
           PY
 
       - name: Salva risultati su GitHub
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add data/offerte_classificate.csv
+          if [ -f data/classificazioni_scartate.json ]; then
+            git add data/classificazioni_scartate.json
+          fi
+          if [ -f data/classificazioni_valide.json ]; then
+            git add data/classificazioni_valide.json
+          fi
+          if [ -f data/database_offerte.csv ]; then
+            git add data/database_offerte.csv
+          fi
 
           if git diff --cached --quiet; then
             echo "Nessuna modifica ai risultati"
