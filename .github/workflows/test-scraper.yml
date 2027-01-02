@@ -305,7 +305,7 @@ jobs:
           PY
 
       - name: Esegui scraper in modalità test
-        if: github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
+        if: (github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live) || github.event_name == 'push'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -359,7 +359,7 @@ jobs:
           PY
 
       - name: Verifica qualità dei risultati
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live
+        if: always() && ((github.event_name == 'workflow_dispatch' && inputs.esegui_scraper_live) || github.event_name == 'push')
         env:
           AZIENDE_TEST: ${{ inputs.aziende }}
         run: |
