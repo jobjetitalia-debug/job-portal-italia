@@ -158,12 +158,15 @@ jobs:
               "Ferrero": "https://www.ferrerocareers.com/it/it/jobs",
               "Sephora Italy": "https://jobs.sephora.com/Italy/go/Apply-in-Italy/8365300/",
               "Cisco Phenom": "https://careers.cisco.com/global/en/search-results?keywords=",
+              "Terna": "https://jobs.terna.it/?locale=it_IT",
+              "Banco BPM Intervieweb": "https://gruppobancobpm.intervieweb.it/jobs/",
+              "Unipol Oracle": "https://hdix.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/it/sites/CX_1/jobs?mode=location",
               "Societe Generale": "https://careers.societegenerale.com/en/search",
           }
           errori = []
           for azienda, board in boards.items():
               try:
-                  if "smartrecruiters.com" in board:
+                  if "smartrecruiters.com" in board or scraper.is_oracle_url(board):
                       urls = scraper.scopri_link_offerte(board, None)
                   else:
                       html, _ = scraper.scarica_pagina(board)
