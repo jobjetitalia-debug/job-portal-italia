@@ -3144,6 +3144,15 @@ def main():
             risultati.append(risultato)
             offerte_valide_azienda += 1
 
+            # Checkpoint immediato: se la quota Gemini termina a metà scansione,
+            # la prossima esecuzione riutilizza le offerte già classificate.
+            cache_precedente[url_cache] = {
+                campo: risultato.get(campo, "")
+                for campo in campi_cache
+            }
+            cache_precedente[url_cache]["hash_contenuto"] = hash_contenuto
+            salva_cache_classificazioni_valide(cache_precedente)
+
             log.info(
                 "OFFERTA VALIDA | %s | %s | %s | %s",
                 azienda,
